@@ -36,6 +36,7 @@ async function fresh(q = '') {
   await send('Page.navigate', { url: url + q });
   for (let i = 0; i < 50; i++) { if (await ev('document.readyState') === 'complete') break; await sleep(100); }
   await ev('document.fonts.ready.then(() => true)');
+  await ev("(document.getElementById('ck-loader')?.remove(), 1)"); // หน้ารอโหลดไก่ (เพิ่ม 2026-11-23) ไม่ให้ติดในรูปคู่มือ
   await ev(H);
 }
 // ถ่ายเฉพาะส่วนของจอ ระหว่างขอบบนของ topSel ถึงขอบล่างของ bottomSel (ไม่ใส่ bottomSel = ทั้งชิ้น)
