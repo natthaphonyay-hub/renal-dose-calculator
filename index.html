@@ -205,6 +205,28 @@
   .note { background: linear-gradient(135deg, #fafbff 0%, #f5f7ff 100%); border: 1px solid var(--line); border-radius: 12px; }
   details.fold summary::before { border-radius: 6px; border-color: var(--ink-2); }
   .footer { background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); }
+/* แก้หน้าตาตามผลตรวจจอ 320 กับ 390 (ตรวจ 23 ธ.ค. แก้ 27 ธ.ค. 2569) ตัวคำนวณไม่แตะ */
+/* ค1 แถบเตือนติดข้อความข้างใต้ 0 px */
+.verdict { margin-bottom: 12px; }
+/* ค1ข หัวตาราง แพทย์สั่ง กับ แนะนำ ชิดปุ่มเลือกข้างบน */
+.cmp2 { padding-top: 12px; }
+.verdict + .cmp2 { padding-top: 0; }
+/* ค2 ปุ่ม หน้ารวม กับ คู่มือ แยกคนละแถวที่จอ 390 */
+@media (max-width: 480px) { .header-inner > div:not(.header-icon) { flex-basis: calc(100% - 56px); } }
+/* ค3 ขอบช่องกรอกและปุ่มจาง */
+.field input, .field select, .seg button, .chips button, .opt, .btn { border-color: #8492a6; }
+.field input:focus, .field select:focus { border-color: var(--focus); }
+.seg button[aria-pressed="true"], .opt.on, .btn[aria-pressed="true"] { border-color: #b83268; }
+.btn.solid, .btn.done { border-color: transparent; }
+/* ค4 พื้นที่กดเตี้ยกว่า 44 px */
+.chips button, #example, .linkbtn { min-height: 44px; }
+label:has(> #aki) { min-height: 44px; }
+.linkbtn { min-width: 44px; }
+#addDrug { border-color: #74839a; }
+/* ค5 ท้ายเว็บบนมือถือชิดขวาลอยกลางจอ */
+@media (max-width: 480px) { .footer .credit { text-align: left; } }
+/* ค6 ความถี่ q กับ hr และเลขกับ mg ไม่หักคนละบรรทัด ใช้คู่กับ nbq() */
+.nb { white-space: nowrap; }
 </style>
 </head>
 <body>
@@ -481,6 +503,7 @@ function fmt1(x) { return r1(x).toFixed(1); }
 function fmtInt(n) { return Math.round(n).toLocaleString('en-US'); }
 function fmtDose(n) { return Number.isInteger(n) ? n.toLocaleString('en-US') : (Math.round(n * 10) / 10).toLocaleString('en-US'); }
 // ข้อความความถี่ บนจอ ใน note และในบรรทัดเหตุผล
+function nbq(t) { return esc(t).replace(/q [\d.]+ hr|\d[\d,.]* mg/g, '<span class="nb">$&</span>'); } // ความถี่ และเลขกับ mg ไม่หักคนละบรรทัด ใช้เฉพาะบนจอ
 function qTxt(q) { return q === FIVE_DAILY ? '5 ครั้งต่อวัน' : `q ${q} hr`; }
 function qThai(q) { return q === FIVE_DAILY ? '5 ครั้งต่อวัน' : `ทุก ${q} ชม.`; }
 function num(v) { if (v === null || v === undefined) return NaN; const s = String(v).trim(); if (!/^\d+(\.\d+)?$/.test(s)) return NaN; return Number(s); }
@@ -875,8 +898,8 @@ function renderResult(it, res, k) {
   if (!res.nodata) {
     const r = res.reg, full = regText(it.drug, r);
     const shown = full.startsWith(`${D.name} `) ? full.slice(D.name.length + 1) : full;
-    parts.push(`<div class="cmp2"><div class="cell"><span class="k">แพทย์สั่ง</span><span class="v">${esc(`${doseStr(it.drug, it.ordered.d)} ${D.route} ${qTxt(it.ordered.q)}`)}</span></div>
-      <div class="cell rec"><span class="k">แนะนำ${r.edited ? ' (เภสัชปรับเอง)' : ''}</span><span class="v rmain" data-full="${esc(full)}">${esc(shown)}</span></div></div>`);
+    parts.push(`<div class="cmp2"><div class="cell"><span class="k">แพทย์สั่ง</span><span class="v">${nbq(`${doseStr(it.drug, it.ordered.d)} ${D.route} ${qTxt(it.ordered.q)}`)}</span></div>
+      <div class="cell rec"><span class="k">แนะนำ${r.edited ? ' (เภสัชปรับเอง)' : ''}</span><span class="v rmain" data-full="${esc(full)}">${nbq(shown)}</span></div></div>`);
     const srcTxt = res.src.map(s => SRC_TAG[s]).join(', ') + (r.single ? ' (มีแหล่งเดียว)' : '');
     parts.push(`<p class="basis">${esc(r.basis)}${res.info.length ? `<br>${esc(res.info.join(' '))}` : ''}<br>ที่มา ${esc(srcTxt)}</p>`);
   }
