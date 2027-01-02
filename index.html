@@ -82,6 +82,12 @@
   .msg .lab { background: var(--warn); color: #fff; font-weight: 600; font-size: var(--fs-cap); padding: 3px 10px; }
   .msg p { padding: 8px 10px; }
   .msg p + p { padding-top: 0; }
+  /* ยืนยันน้ำหนักนอกช่วงที่พบบ่อย: แดงระหว่างรอ ส้มหลังยืนยัน (สีเดียวกับหน้ายาหยด) */
+  .msg.wait { border-color: var(--red); background: #fef2f2; color: #7f1d1d; }
+  .msg.wait .lab { background: var(--red); }
+  .weight-ok { display: flex; flex-wrap: wrap; gap: 8px; padding: 2px 10px 10px; }
+  .weight-ok button { min-height: 44px; padding: 8px 16px; border: 2px solid var(--red-line); border-radius: 10px; background: var(--red); color: #fff; font-weight: 600; }
+  .weight-ok button:hover { background: var(--red-line); }
   .empty { border: 1.5px dashed var(--rule); border-radius: 4px; padding: 14px; color: var(--ink-2); text-align: center; }
   .btn { min-height: 44px; border-radius: 3px; padding: 8px 14px; font-weight: 600; font-size: var(--fs-sm); border: 1.5px solid var(--ink); background: transparent; }
   .btn:hover { background: #e3e8e4; }
@@ -403,6 +409,7 @@ label:has(> #aki) { min-height: 44px; }
   </div>
 
   <div id="pMsg" class="msg" role="alert" hidden><div class="lab">ยังคำนวณไม่ได้</div><p></p></div>
+  <div id="weightMsg" class="msg" role="alert" hidden></div>
   <div id="akiMsg" class="msg" role="note" hidden><div class="lab">ข้อควรระวัง</div><p>SCr ยังไม่คงที่ ค่า CrCl จากสูตรอาจคลาดเคลื่อน ฉลาก ceftazidime ระบุว่า SCr ที่ใช้ควรเป็นค่าตอนการทำงานของไตคงที่</p></div>
 
   <div class="card" id="kCard" hidden>
@@ -444,6 +451,8 @@ const INTERVALS = [4, 6, 8, 12, 24, 48];
 const FIVE_DAILY = 4.8;
 const intervalsOf = drug => drug === 'acyclovir_po' ? [FIVE_DAILY, ...INTERVALS] : INTERVALS;
 const LIMITS = { age: [18, 110], weight: [20, 250], height: [120, 220], scr: [0.2, 20] };
+// น้ำหนักที่รับได้แต่พบไม่บ่อยในผู้ใหญ่ ต้องกดยืนยันก่อนเห็นผล เลขเดียวกับหน้ายาหยด (พี่เคาะ 2026-12-08 สั่งใช้กับหน้านี้ 2027-01-02)
+const WEIGHT_CHECK = [30, 150];
 const DIAL_WHO = { HD: 'ผู้ป่วยฟอกเลือด', CAPD: 'ผู้ป่วยล้างไตทางช่องท้อง', APD: 'ผู้ป่วยล้างไตทางช่องท้อง' };
 const DIAL_LINE = { HD: 'ฟอกเลือด (HD)', CAPD: 'ล้างไตทางช่องท้อง (CAPD)', APD: 'ล้างไตทางช่องท้อง (APD)' };
 const SRC_TAG = { US: 'ฉลากสหรัฐ', UK: 'SmPC อังกฤษ', IDSA: 'IDSA 2009', FOGEL: 'Fogel 1998', HAM: 'Hamilton 2016', SHC: 'Stanford 2026' };
@@ -509,6 +518,9 @@ function qThai(q) { return q === FIVE_DAILY ? '5 ครั้งต่อวั�
 function num(v) { if (v === null || v === undefined) return NaN; const s = String(v).trim(); if (!/^\d+(\.\d+)?$/.test(s)) return NaN; return Number(s); }
 
 function ibw(sex, h) { return (sex === 'M' ? 50 : 45.5) + 2.3 * (h / 2.54 - 60); }
+
+// ใช้เฉพาะตอนถามยืนยันบนจอ ไม่เปลี่ยนผลคำนวณ
+function weightUnusual(w) { return w < WEIGHT_CHECK[0] || w > WEIGHT_CHECK[1]; }
 
 // ค่าไต p: { sex, age, weight, height, scr, dial } weight ของผู้ป่วย HD = น้ำหนักหลังฟอก
 function kidney(p) {
@@ -825,7 +837,7 @@ function buildNote(p, k, rows) {
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const todayISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
-const STATE = { sex: null, dial: 'none', items: [], nextId: 1 };
+const STATE = { sex: null, dial: 'none', weightOk: null, items: [], nextId: 1 }; // weightOk = น้ำหนักที่กดยืนยันแล้ว
 
 function newItem(drug) {
   const s = DRUGS[drug].std[0];
@@ -937,15 +949,34 @@ function renderKidney(p, k) {
     </div></details>`;
 }
 
+// ถามยืนยันน้ำหนักที่พบไม่บ่อย ตอบ true ระหว่างรอ แก้น้ำหนักแล้วต้องยืนยันใหม่
+function weightGate(p, k) {
+  if (STATE.weightOk !== p.weight) STATE.weightOk = null;
+  const box = $('#weightMsg'), unusual = k.ok && weightUnusual(p.weight), wait = unusual && STATE.weightOk === null;
+  box.hidden = !unusual;
+  if (!unusual) return false;
+  const nb = t => `<span class="nb">${t}</span>`; // ไม่หักกลางเลขกับหน่วย
+  const w = `${p.dial === 'HD' ? 'น้ำหนักหลังฟอก' : 'น้ำหนัก'} ${nb(`${p.weight} kg`)}`;
+  const why = `${w} อยู่นอกช่วงที่พบบ่อยในผู้ใหญ่ ${nb(`(${WEIGHT_CHECK[0]} ถึง ${WEIGHT_CHECK[1]} kg)`)}`;
+  const html = wait
+    ? `<div class="lab">ยืนยันน้ำหนักก่อน</div><p><b>${why}</b></p><p>ตรวจว่าพิมพ์ถูก และเป็นน้ำหนักจริงของผู้ป่วย ก่อนดูค่าไตและขนาดยา</p><div class="weight-ok"><button type="button" id="weightOk">ยืนยัน ${w} ถูกต้อง</button></div>`
+    : `<div class="lab">ข้อควรระวัง</div><p>${why} ${nb('ยืนยันแล้วว่าถูกต้อง')}</p>`;
+  box.classList.toggle('wait', wait);
+  // เขียนใหม่เฉพาะเมื่อข้อความเปลี่ยน หน้านี้คำนวณซ้ำตอนช่องน้ำหนักเสียโฟกัส ถ้าปุ่มถูกแทนที่ระหว่างกดลงกับปล่อย จะกดไม่ติด
+  if (box.html !== html) { box.innerHTML = html; box.html = html; }
+  return wait;
+}
+
 function update() {
   const p = patient();
   $('#weightLab').textContent = STATE.dial === 'HD' ? 'น้ำหนักหลังฟอก (kg)' : 'น้ำหนัก (kg)';
   $('#scrBox').hidden = STATE.dial !== 'none'; $('#scrDateBox').hidden = STATE.dial !== 'none'; $('#akiBox').hidden = STATE.dial !== 'none';
-  const k = kidney(p);
+  let k = kidney(p);
   const msg = $('#pMsg');
   const touched = ['#age', '#weight', '#height', '#scr'].some(s => $(s).value !== '') || STATE.sex;
   msg.hidden = k.ok || !touched;
   if (!k.ok) { msg.querySelector('.lab').textContent = k.unsupported ? 'ยังไม่รองรับ' : 'ยังคำนวณไม่ได้'; msg.querySelector('p').textContent = k.msg; }
+  if (weightGate(p, k)) k = { ok: false }; // ระหว่างรอ ส่วนที่เหลือทำเหมือนยังคำนวณไม่ได้ ไม่มีค่าไต ขนาดยา note และสถิติ
   $('#akiMsg').hidden = !(k.ok && STATE.dial === 'none' && $('#aki').checked);
   renderKidney(p, k);
   const rows = [];
@@ -978,6 +1009,7 @@ document.addEventListener('click', e => {
     const c = sb.closest('[data-card]'), udf = c.querySelector('[data-f="ud"]'), uqf = c.querySelector('[data-f="uq"]'); if (udf) udf.value = s[0]; if (uqf) uqf.value = s[1];
     update(); return;
   }
+  if (e.target.closest('#weightOk')) { STATE.weightOk = patient().weight; update(); return; }
   const rm = e.target.closest('button[data-remove]');
   if (rm) { STATE.items = STATE.items.filter(x => x.id !== Number(rm.dataset.remove)); renderCards(); return; }
   const rs = e.target.closest('button[data-reset]');

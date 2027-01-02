@@ -12,6 +12,9 @@ const P = (sex, age, weight, height, scr, dial = 'none') => ({ sex, age, weight,
 const it = (drug, ud, uq, od, oq, extra = {}) => Object.assign({ drug, usual: { d: ud, q: uq }, ordered: { d: od, q: oq }, sel: {}, edit: null, severe: null }, extra);
 const f1 = x => Number(x.toFixed(1));
 
+// น้ำหนักที่ต้องกดยืนยันก่อนเห็นผล นอก 30 ถึง 150 kg ค่าพอดีขอบไม่ถาม (พี่สั่ง 2027-01-02)
+eq('น้ำหนักที่ต้องยืนยัน', [20, 29.9, 30, 65, 150, 150.04, 150.1, 250].map(w => E.weightUnusual(w)), [true, true, false, false, false, true, true, true]);
+
 // 9.1 ค่าไต 6 คน
 const people = {
   A: [P('M', 72, 55, 160, 2.1), [56.9, 56.1, 21.5, 'IBW', 25.6, 24.7, 25.6, 25.2, 1.56, 28.3]],

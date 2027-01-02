@@ -1,9 +1,10 @@
 // ทดสอบหน้าเว็บจริงใน Chrome แบบคนกด: กดเพศ การฟอกไต กรอกช่อง เลือกยา กรอกขนาด เลือกตัวเลือก แก้ขนาด
 // แล้วอ่านขนาดที่แนะนำ ป้ายเทียบคำสั่ง และข้อความ note บนจอ เทียบกับตัวคำนวณที่โหลดแยกใน Node
 // และตรวจว่าไม่มีอะไรล้นจอที่ความกว้าง 300 ถึง 1280 px ถ่ายภาพจอไว้ที่ tmp/shots/
+// น้ำหนักนอก 30 ถึง 150 kg ต้องไม่มีผลใดบนจอจนกว่าจะกดยืนยัน (กดด้วยเมาส์และแป้นพิมพ์จริง)
 // ใช้: node tests/e2e-ui.mjs [จำนวนโจทย์สุ่ม=300]   (ต้องมี Google Chrome ที่ตำแหน่งปกติของ macOS)
 import { spawn } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -16,35 +17,47 @@ const shots = join(root, 'tmp', 'shots'); mkdirSync(shots, { recursive: true });
 const E = loadEngine();
 const N = Number(process.argv[2] || 300);
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-const port = 9300 + Math.floor(Math.random() * 500);
-const chrome = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${mkdtempSync(join(tmpdir(), 'renal-e2e-'))}`,
-  '--disable-gpu', '--no-first-run', '--hide-scrollbars', 'about:blank'], { stdio: 'ignore' });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-async function target() {
-  for (let i = 0; i < 60; i++) {
-    try { const l = await (await fetch(`http://127.0.0.1:${port}/json`)).json(); const p = l.find(t => t.type === 'page'); if (p) return p.webSocketDebuggerUrl; } catch { /* starting */ }
-    await sleep(200);
+// macOS ปิด Chrome ที่ไม่มีหน้าต่างราววินาทีที่ 32 (สาเหตุกับที่ตั้งค่า อยู่หัวไฟล์ ลองกด.mjs ของสกิล ui-design) load() จึงเปิดตัวใหม่ก่อนถึงเวลา
+let chrome, ws, born, seq = 0; const waiting = new Map(), pageErrors = [];
+process.on('exit', () => chrome && chrome.kill()); // ตัวทดสอบล้มกลางทางก็ไม่ทิ้ง Chrome ค้าง
+async function startChrome() {
+  if (chrome) { const old = ws; ws = null; old.close(); chrome.kill(); }
+  const dir = mkdtempSync(join(tmpdir(), 'renal-e2e-'));
+  born = Date.now();
+  chrome = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${dir}`,
+    '--disable-gpu', '--no-first-run', '--hide-scrollbars', 'about:blank'], { stdio: 'ignore' });
+  let page = null;
+  for (let i = 0; i < 100 && !page; i++) {
+    try { // Chrome เขียนพอร์ตที่ได้ลงไฟล์นี้ รันหลายชุดพร้อมกันได้ไม่ชนกัน
+      const port = readFileSync(join(dir, 'DevToolsActivePort'), 'utf8').split('\n')[0];
+      page = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find(t => t.type === 'page');
+    } catch { /* starting */ }
+    if (!page) await sleep(100);
   }
-  throw new Error('Chrome did not start');
+  if (!page) throw new Error('Chrome did not start');
+  ws = new WebSocket(page.webSocketDebuggerUrl);
+  const mine = ws;
+  mine.addEventListener('close', () => { if (ws === mine) { console.log('Chrome ปิดตัวกลางทาง ผลรอบนี้ใช้ไม่ได้ ให้รันใหม่'); process.exit(2); } });
+  await new Promise(r => ws.addEventListener('open', r, { once: true }));
+  ws.addEventListener('message', e => {
+    const m = JSON.parse(e.data);
+    if (m.id && waiting.has(m.id)) { waiting.get(m.id)(m); waiting.delete(m.id); }
+    if (m.method === 'Runtime.exceptionThrown') pageErrors.push(m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text);
+    if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') pageErrors.push(m.params.args.map(a => a.value).join(' '));
+  });
+  await send('Runtime.enable');
+  await send('Page.enable');
 }
-const ws = new WebSocket(await target());
-await new Promise(r => ws.addEventListener('open', r, { once: true }));
-let seq = 0; const waiting = new Map(); const pageErrors = [];
-ws.addEventListener('message', e => {
-  const m = JSON.parse(e.data);
-  if (m.id && waiting.has(m.id)) { waiting.get(m.id)(m); waiting.delete(m.id); }
-  if (m.method === 'Runtime.exceptionThrown') pageErrors.push(m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text);
-  if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') pageErrors.push(m.params.args.map(a => a.value).join(' '));
-});
 const send = (method, params = {}) => new Promise(res => { const id = ++seq; waiting.set(id, res); ws.send(JSON.stringify({ id, method, params })); });
 const ev = async expr => {
   const r = await send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true });
   if (r.result.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description || 'eval error');
   return r.result.result.value;
 };
-await send('Runtime.enable');
-await send('Page.enable');
+await startChrome();
 async function load(width = 1280, height = 900, query = '') {
+  if (Date.now() - born > 10000) await startChrome();
   await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 700 });
   await send('Page.navigate', { url: url + query });
   for (let i = 0; i < 50; i++) { if (await ev('document.readyState') === 'complete') break; await sleep(100); }
@@ -57,6 +70,45 @@ async function shot(name, width) {
   const r = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true });
   writeFileSync(join(shots, name), Buffer.from(r.result.data, 'base64'));
 }
+
+// เมาส์และแป้นพิมพ์จริงผ่าน Chrome: กดลง ช่องเดิมเสียโฟกัส (ยิง change) แล้วค่อยปล่อย el.click() มองไม่เห็นปุ่มที่ถูกแทนที่ระหว่างกด
+async function realClick(sel, times = 1, fx = 0.5, fy = 0.5) { // fx fy = ตำแหน่งในปุ่ม
+  const at = await ev(`(() => { const el = document.querySelector(${JSON.stringify(sel)}); if (!el || el.closest('[hidden]')) return null; el.scrollIntoView({ block: 'center' }); const b = el.getBoundingClientRect(); return [b.left + b.width * ${fx}, b.top + b.height * ${fy}]; })()`);
+  if (!at) return false;
+  for (let i = 1; i <= times; i++) for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x: at[0], y: at[1], button: 'left', clickCount: i });
+  return true;
+}
+const KEYS = { Tab: 9, Enter: 13, Backspace: 8 };
+async function realKey(key) {
+  for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key, code: key, windowsVirtualKeyCode: KEYS[key], ...(key === 'Enter' && type === 'keyDown' ? { text: '\r' } : {}) });
+}
+async function realType(sel, text) {
+  await ev(`(() => { const el = document.querySelector(${JSON.stringify(sel)}); el.scrollIntoView({ block: 'center' }); el.focus(); el.select(); })()`);
+  if (!text) { await realKey('Backspace'); return; }
+  for (const ch of text) await send('Input.insertText', { text: ch });
+}
+// จับสิ่งที่จะส่งเข้าชีตสถิติ และย่นเวลารอ 8 วินาทีเหลือ 1 วินาที
+const SPY = `(() => { window.__sent = []; logSend = (kind, d) => __sent.push([kind, d.event, d.weight ?? d.crcl]); const wait = window.setTimeout; window.setTimeout = (f, ms, ...a) => wait(f, ms === 8000 ? 1000 : ms, ...a); return true; })()`;
+// เลขกับหน่วย หรือช่วงน้ำหนัก ที่หักคนละบรรทัดในกล่อง วัดจากตำแหน่งตัวหนังสือจริง
+const CUT = `(sel => {
+  const out = [], walk = document.createTreeWalker(document.querySelector(sel), NodeFilter.SHOW_TEXT);
+  for (let n; (n = walk.nextNode());) for (const m of n.data.matchAll(/\\(30 ถึง 150 (kg|กก\\.)\\)|[\\d.]+ (kg|กก\\.)|ยืนยันแล้วว่าถูกต้อง/g)) {
+    const r = document.createRange(); r.setStart(n, m.index); r.setEnd(n, m.index + m[0].length);
+    if (new Set([...r.getClientRects()].map(b => Math.round(b.top))).size > 1) out.push(m[0]);
+  }
+  return out;
+})`;
+// ของที่ล้นจอหรือตัวหนังสือที่โดนตัด
+const OVERFLOW = `(() => {
+  const W = document.documentElement.clientWidth, out = [];
+  if (document.documentElement.scrollWidth > W) out.push('หน้ากว้างเกินจอ ' + document.documentElement.scrollWidth);
+  for (const el of document.querySelectorAll('body *')) {
+    const b = el.getBoundingClientRect();
+    if (b.width && (b.right > W + 0.5 || b.left < -0.5)) out.push((el.id || el.className || el.tagName) + ' ล้นขวา ' + Math.round(b.right));
+    if ((el.matches('input, select, .rmain, .kbig b, .note') ) && el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).overflowX !== 'auto') out.push((el.id || el.className) + ' ตัวหนังสือโดนตัด');
+  }
+  return out.slice(0, 5);
+})()`;
 
 // ตัวช่วยที่รันในหน้า: ทำแบบคนกด (คลิกปุ่ม พิมพ์ช่องแล้วยิง input change)
 const H = String.raw`
@@ -78,6 +130,10 @@ const H = String.raw`
         assess: document.querySelector('#assessDate').value, scrDate: document.querySelector('#scrDate').value,
         crclShown: document.querySelector('.kbig b') ? document.querySelector('.kbig b').textContent : null,
       };
+    },
+    gate() {
+      const seen = s => { const el = document.querySelector(s); return !!el && !el.closest('[hidden]'); };
+      return { wait: seen('#weightOk'), kidney: seen('#kCard'), note: seen('#noteCard'), results: document.querySelectorAll('[data-result] *').length };
     },
   }; true`;
 
@@ -102,7 +158,7 @@ function makeCase(i) {
 }
 
 let checked = 0, bad = 0;
-const stat = { note: 0, rec: 0, nodata: 0, choice: 0, alt: 0, edit: 0, dial: {} };
+const stat = { note: 0, rec: 0, nodata: 0, choice: 0, alt: 0, edit: 0, confirm: 0, dial: {} };
 const fail = (msg, extra) => { bad++; if (bad <= 15) console.log('ไม่ตรง', msg, extra ? JSON.stringify(extra) : ''); };
 await load(1280);
 for (let i = 0; i < N; i++) {
@@ -113,6 +169,9 @@ for (let i = 0; i < N; i++) {
   await ev(`__t.click('button[data-dial="${c.p.dial}"]')`);
   await ev(`__t.type('#age', '${c.p.age}')`); await ev(`__t.type('#height', '${c.p.height}')`); await ev(`__t.type('#weight', '${c.p.weight}')`);
   if (c.p.dial === 'none') await ev(`__t.type('#scr', '${c.p.scr}')`);
+  const need = c.p.weight < 30 || c.p.weight > 150, g = await ev('__t.gate()');
+  if (g.wait !== need || g.kidney === need || g.note === need || (g.results > 0) === need) fail('การรอยืนยันน้ำหนัก', { weight: c.p.weight, g });
+  if (need && g.wait) { await ev(`__t.click('#weightOk')`); stat.confirm++; }
   await ev(`__t.pick('[data-card="${card}"] [data-f="drug"]', '${c.item.drug}')`);
   if (c.item.drug !== 'ceftriaxone') c.item.liver = false; // ช่องตับมีเฉพาะการ์ด ceftriaxone
   if (c.item.liver) await ev(`__t.click('[data-card="${card}"] [data-f="liver"]')`);
@@ -169,7 +228,7 @@ for (let i = 0; i < N; i++) {
   if (JSON.stringify(got.choices) !== JSON.stringify(wantChoices)) fail('ตัวเลือก', { case: c, got: got.choices, want: wantChoices });
 }
 console.log(`กดหน้าเว็บ ${checked} โจทย์ ไม่ตรง ${bad}`);
-console.log(`อ่านได้จริง: note ${stat.note} ขนาดที่แนะนำ ${stat.rec} ยังไม่รองรับ ${stat.nodata} มีตัวเลือก ${stat.choice} กดตัวเลือกที่ไม่แนะนำ ${stat.alt} แก้ขนาด ${stat.edit} การฟอก ${JSON.stringify(stat.dial)}`);
+console.log(`อ่านได้จริง: note ${stat.note} ขนาดที่แนะนำ ${stat.rec} ยังไม่รองรับ ${stat.nodata} มีตัวเลือก ${stat.choice} กดตัวเลือกที่ไม่แนะนำ ${stat.alt} แก้ขนาด ${stat.edit} กดยืนยันน้ำหนัก ${stat.confirm} การฟอก ${JSON.stringify(stat.dial)}`);
 if (stat.note < checked || stat.rec + stat.nodata < checked) { bad++; console.log('มีโจทย์ที่อ่านผลบนจอไม่ได้ ถือว่าล้ม'); }
 
 // ปุ่มล้างข้อมูล: กดครั้งแรกยังไม่ล้าง กดซ้ำทันที (ดับเบิลคลิก) ยังไม่ล้าง กดครั้งที่สองหลังครึ่งวินาทีล้างทั้งหมด ปล่อยไว้ 4 วินาทีปุ่มกลับเป็นเหมือนเดิม
@@ -194,22 +253,89 @@ if (stat.note < checked || stat.rec + stat.nodata < checked) { bad++; console.lo
   console.log(`ปุ่มล้างข้อมูล ${okClear ? 'ผ่าน' : 'ไม่ผ่าน'} (กดครั้งเดียวไม่ล้าง ดับเบิลคลิกไม่ล้าง กด 2 ครั้งล้างครบ ปล่อย 4 วินาทีกลับเหมือนเดิม)`);
 }
 
+// ยืนยันน้ำหนักนอก 30 ถึง 150 kg (พี่สั่ง 2027-01-02 เกณฑ์และวิธีเดียวกับหน้ายาหยด)
+{
+  let n = 0, nBad = 0;
+  const wok = (cond, msg, got) => { n++; if (!cond) { nBad++; fail(`ยืนยันน้ำหนัก: ${msg}`, got); } };
+  const wst = () => ev(`(() => {
+    const el = s => document.querySelector(s), seen = s => !!el(s) && !el(s).closest('[hidden]'), txt = s => seen(s) ? el(s).textContent.replace(/\\s+/g, ' ').trim() : '';
+    return { box: !seen('#weightMsg') ? 'ไม่มี' : seen('#weightOk') ? 'รอ' : 'ยืนยันแล้ว', text: txt('#weightMsg'), btn: txt('#weightOk'), stop: txt('#pMsg'),
+      kidney: seen('#kCard'), crcl: txt('.kbig b'), note: seen('#noteCard') ? el('#note').textContent : '', results: document.querySelectorAll('[data-result] *').length,
+      stat: logPend.rows ? logPend.rows.length : 0, state: JSON.stringify(STATE), open: document.querySelectorAll('details[open]').length };
+  })()`);
+  const crcl = w => E.kidney({ sex: 'M', age: 70, height: 165, scr: 1.5, dial: 'none', weight: w }).crcl.toFixed(1);
+  const isWait = (s, w) => s.box === 'รอ' && s.text.includes(`${w} kg อยู่นอกช่วง`) && s.text.includes('30 ถึง 150 kg') && s.btn.includes(`${w} kg`) && !s.stop && !s.kidney && !s.note && !s.results && !s.stat;
+  const isDone = (s, w) => s.box === 'ยืนยันแล้ว' && s.text.includes(`${w} kg อยู่นอกช่วง`) && s.text.includes('ยืนยันแล้วว่าถูกต้อง') && s.crcl === crcl(w) && s.note.includes(`น้ำหนัก ${w.toFixed(1)} kg`) && s.results > 0 && s.stat > 0;
+  const fresh = async (width = 390) => {
+    await load(width);
+    await ev("document.getElementById('ck-loader')?.remove()"); // หน้ารอโหลดไก่บังเมาส์จริง
+    await ev(`__t.click('button[data-sex="M"]'); __t.type('#age', '70'); __t.type('#height', '165'); __t.type('#scr', '1.5'); true`);
+  };
+  let s;
+  // ขอบทุกด้าน
+  await fresh();
+  for (const [w, kind] of [['19.9', 'หยุด'], ['20', 'รอ'], ['29.9', 'รอ'], ['30', 'ผ่าน'], ['65', 'ผ่าน'], ['150', 'ผ่าน'], ['150.04', 'รอ'], ['150.1', 'รอ'], ['165', 'รอ'], ['250', 'รอ'], ['250.1', 'หยุด']]) {
+    await realType('#weight', w); s = await wst();
+    wok(kind === 'รอ' ? isWait(s, w) : kind === 'ผ่าน' ? s.box === 'ไม่มี' && s.crcl === crcl(+w) && s.note && s.stat > 0
+      : s.box === 'ไม่มี' && s.stop.includes('20 ถึง 250 kg') && !s.kidney && !s.note && !s.stat, `${w} kg ควร${kind}`, s);
+  }
+  // พิมพ์แล้วกดยืนยันเลยครั้งเดียว ต้องขึ้นผล
+  await realType('#weight', '65'); await realType('#weight', '165');
+  await realClick('#weightOk'); s = await wst(); wok(isDone(s, 165), 'พิมพ์ 65 เป็น 165 แล้วกดครั้งเดียว ต้องขึ้นผล', s);
+  const single = s;
+  // แก้ช่องอื่นไม่ต้องยืนยันใหม่ เปลี่ยนเป็น HD ชื่อช่องในข้อความเปลี่ยนตาม
+  await realType('#age', '71'); s = await wst(); wok(s.box === 'ยืนยันแล้ว' && s.kidney && s.crcl && s.crcl !== crcl(165), 'แก้อายุแล้วไม่ถามซ้ำ', s);
+  await ev(`__t.click('button[data-dial="HD"]')`); s = await wst(); wok(s.box === 'ยืนยันแล้ว' && s.text.includes('น้ำหนักหลังฟอก 165 kg') && s.note, 'เปลี่ยนเป็น HD ไม่ถามซ้ำ', s);
+  await ev(`__t.click('button[data-dial="none"]')`); await realType('#age', '70'); s = await wst(); wok(isDone(s, 165), 'กลับเป็นไม่ฟอกไต', s);
+  // แก้น้ำหนักต้องยืนยันใหม่ทุกครั้ง แม้กลับมาเลขเดิมหรือลบแล้วพิมพ์ใหม่
+  await realType('#weight', '166'); s = await wst(); wok(isWait(s, '166'), 'เปลี่ยนเป็น 166 ต้องถามใหม่', s);
+  await realType('#weight', '165'); s = await wst(); wok(isWait(s, '165'), 'กลับมา 165 ต้องถามใหม่', s);
+  await realClick('#weightOk'); await realType('#weight', ''); s = await wst(); wok(s.box === 'ไม่มี' && s.stop.includes('กรอกน้ำหนัก') && !s.note, 'ลบน้ำหนัก', s);
+  await realType('#weight', '165'); s = await wst(); wok(isWait(s, '165'), 'ลบแล้วพิมพ์ 165 ต้องถามใหม่', s);
+  // ตัวอย่าง และล้างข้อมูล
+  await realClick('#weightOk'); await realClick('#example'); s = await wst(); wok(s.box === 'ไม่มี' && s.kidney && s.note.includes('55.0 kg'), 'ลองตัวอย่างหลังยืนยัน', s);
+  await realType('#weight', '165'); await realClick('#weightOk'); await realClick('#clear'); await sleep(600); await realClick('#clear');
+  s = await wst(); wok(s.box === 'ไม่มี' && !s.kidney && !s.stop, 'ล้างข้อมูลแล้วกล่องหาย', s);
+  await ev(`__t.click('button[data-sex="M"]'); __t.type('#age', '70'); __t.type('#height', '165'); __t.type('#scr', '1.5'); true`);
+  await realType('#weight', '165'); s = await wst(); wok(isWait(s, '165'), 'คนถัดไปหลังล้างข้อมูล ต้องถามใหม่', s);
+  // ดับเบิลคลิกต้องได้ผลเท่ากดครั้งเดียว ไม่ไปโดนปุ่มอื่นที่เลื่อนขึ้นมาแทน
+  await fresh(); await realType('#weight', '165'); await realClick('#weightOk', 2); s = await wst();
+  wok(isDone(s, 165) && s.state === single.state && s.open === single.open, 'ดับเบิลคลิก', s);
+  // แป้นพิมพ์: กด Tab จากช่องน้ำหนักไปถึงปุ่ม แล้วกด Enter
+  await fresh(); await realType('#weight', '165');
+  let tabs = 0; while (tabs < 20 && await ev('document.activeElement.id') !== 'weightOk') { await realKey('Tab'); tabs++; }
+  await realKey('Enter'); s = await wst(); wok(tabs < 20 && isDone(s, 165), 'กด Tab ไปที่ปุ่มแล้วกด Enter', { tabs, ...s });
+  // ฟอกไตทุกแบบใช้กติกาเดียวกัน
+  for (const dial of ['HD', 'CAPD', 'APD']) {
+    await fresh(); await ev(`__t.click('button[data-dial="${dial}"]')`); await realType('#weight', '165'); s = await wst();
+    wok(isWait(s, '165') && s.text.includes('น้ำหนักหลังฟอก') === (dial === 'HD'), `${dial} ต้องถามก่อน`, s);
+    await realClick('#weightOk'); s = await wst(); wok(s.box === 'ยืนยันแล้ว' && s.kidney && s.note.includes('165.0 kg') && s.results > 0, `${dial} ยืนยันแล้วขึ้นผล`, s);
+  }
+  // สถิติ: ระหว่างรอไม่ส่งอะไร แม้ค่าก่อนหน้า (65) ที่คำนวณได้ยังรอส่งอยู่ ยืนยันแล้วส่งครั้งเดียวด้วยค่าที่ยืนยัน
+  await fresh(); await ev(SPY); await realType('#weight', '65'); await realType('#weight', '165'); await sleep(1400);
+  const before = await ev('__sent'); await realClick('#weightOk'); await sleep(1400); const after = await ev('__sent');
+  wok(before.length === 0 && JSON.stringify(after) === JSON.stringify([['renal', 'คำนวณ', Number(crcl(165))]]), 'สถิติ', { before, after });
+  // หน้าตา: แดงตอนรอ ส้มหลังยืนยัน ปุ่มสูงพอให้นิ้วกด ตัวหนังสือไม่เล็กกว่า 13 px เลขกับหน่วยไม่หักคนละบรรทัด ไม่ล้นจอ
+  for (const width of [300, 320, 390, 1280]) {
+    await fresh(width); if (width === 300) await ev(`__t.click('button[data-dial="HD"]')`); // ชื่อช่องยาวสุดบนจอแคบสุด
+    await realType('#weight', '150.04');
+    for (const when of ['รอ', 'ยืนยันแล้ว']) {
+      if (when === 'ยืนยันแล้ว') await realClick('#weightOk');
+      const r = await ev(`(() => { const b = document.querySelector('#weightOk'), els = [...document.querySelectorAll('#weightMsg *')]; return { h: b ? b.getBoundingClientRect().height : null, font: Math.min(...els.map(e => parseFloat(getComputedStyle(e).fontSize))), red: getComputedStyle(document.querySelector('#weightMsg .lab')).backgroundColor === 'rgb(220, 38, 38)', cut: ${CUT}('#weightMsg'), over: ${OVERFLOW} }; })()`);
+      wok((when === 'รอ' ? r.h >= 44 : r.h === null) && r.red === (when === 'รอ') && r.font >= 13 && !r.cut.length && !r.over.length, `หน้าตาตอน${when} จอ ${width}`, r);
+      if ([390, 1280].includes(width)) await shot(`weight-${when === 'รอ' ? 'wait' : 'ok'}-${width}.png`, width);
+    }
+  }
+  console.log(`ยืนยันน้ำหนัก ${n} ข้อ ไม่ผ่าน ${nBad}`);
+}
+
 // ล้นจอ: ทุกความกว้าง ทั้งตัวอย่างไม่ฟอก และ HD ที่มีตัวเลือก
 let overflow = 0;
 for (const width of [300, 320, 360, 390, 430, 768, 1024, 1280]) {
   for (const q of ['?example=1', '?example=1&hd']) {
     await load(width, 900, q.split('&')[0]);
     if (q.includes('hd')) { await ev(`__t.click('button[data-dial="HD"]')`); await ev(`__t.type('#weight', '76.8')`); }
-    const r = await ev(`(() => {
-      const W = document.documentElement.clientWidth, out = [];
-      if (document.documentElement.scrollWidth > W) out.push('หน้ากว้างเกินจอ ' + document.documentElement.scrollWidth);
-      for (const el of document.querySelectorAll('body *')) {
-        const b = el.getBoundingClientRect();
-        if (b.width && (b.right > W + 0.5 || b.left < -0.5)) out.push((el.id || el.className || el.tagName) + ' ล้นขวา ' + Math.round(b.right));
-        if ((el.matches('input, select, .rmain, .kbig b, .note') ) && el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).overflowX !== 'auto') out.push((el.id || el.className) + ' ตัวหนังสือโดนตัด');
-      }
-      return out.slice(0, 5);
-    })()`);
+    const r = await ev(OVERFLOW);
     if (r.length) { overflow++; console.log(`ล้นจอ ${width}px ${q}`, r); }
     if ([390, 1280].includes(width)) await shot(`${q.includes('hd') ? 'hd' : 'example'}-${width}.png`, width);
   }

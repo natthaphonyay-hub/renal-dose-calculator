@@ -13,7 +13,7 @@ export function loadEngine() {
     return html.slice(i, j);
   };
   return new Function(`${block('// DATA-START', '// DATA-END')}\n${block('// CALC-START', '// CALC-END')}
-return { kidney, classify, drugRec, compare, statusText, regText, buildNote, doseStr, thDate, r1, roundTo, ibw,
+return { kidney, weightUnusual, classify, drugRec, compare, statusText, regText, buildNote, doseStr, thDate, r1, roundTo, ibw,
   DRUGS, ROWS, INTERVALS, FIVE_DAILY, intervalsOf, qTxt, CEFTAZIDIME_TABLE, ACYCLOVIR_TABLE, ACYCLOVIR_PO_TABLE, EDIT_MARK };`)();
 }
 
