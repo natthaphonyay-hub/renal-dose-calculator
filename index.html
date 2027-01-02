@@ -82,12 +82,13 @@
   .msg .lab { background: var(--warn); color: #fff; font-weight: 600; font-size: var(--fs-cap); padding: 3px 10px; }
   .msg p { padding: 8px 10px; }
   .msg p + p { padding-top: 0; }
-  /* ยืนยันน้ำหนักนอกช่วงที่พบบ่อย: แดงระหว่างรอ ส้มหลังยืนยัน (สีเดียวกับหน้ายาหยด) */
+  /* ยืนยันน้ำหนักและ SCr ที่พบไม่บ่อย: แดงระหว่างรอ ส้มหลังยืนยัน (สีเดียวกับหน้ายาหยด) */
   .msg.wait { border-color: var(--red); background: #fef2f2; color: #7f1d1d; }
   .msg.wait .lab { background: var(--red); }
-  .weight-ok { display: flex; flex-wrap: wrap; gap: 8px; padding: 2px 10px 10px; }
-  .weight-ok button { min-height: 44px; padding: 8px 16px; border: 2px solid var(--red-line); border-radius: 10px; background: var(--red); color: #fff; font-weight: 600; }
-  .weight-ok button:hover { background: var(--red-line); }
+  .confirm-ok { display: flex; flex-wrap: wrap; gap: 8px; padding: 2px 10px 10px; }
+  .confirm-ok button { min-height: 44px; padding: 8px 16px; border: 2px solid var(--red-line); border-radius: 10px; background: var(--red); color: #fff; font-weight: 600; }
+  .confirm-ok button:hover { background: var(--red-line); }
+  .confirm-ok button:disabled { background: #fff; color: #7f1d1d; cursor: default; }
   .empty { border: 1.5px dashed var(--rule); border-radius: 4px; padding: 14px; color: var(--ink-2); text-align: center; }
   .btn { min-height: 44px; border-radius: 3px; padding: 8px 14px; font-weight: 600; font-size: var(--fs-sm); border: 1.5px solid var(--ink); background: transparent; }
   .btn:hover { background: #e3e8e4; }
@@ -409,7 +410,7 @@ label:has(> #aki) { min-height: 44px; }
   </div>
 
   <div id="pMsg" class="msg" role="alert" hidden><div class="lab">ยังคำนวณไม่ได้</div><p></p></div>
-  <div id="weightMsg" class="msg" role="alert" hidden></div>
+  <div id="confirmMsg" class="msg" role="alert" hidden></div>
   <div id="akiMsg" class="msg" role="note" hidden><div class="lab">ข้อควรระวัง</div><p>SCr ยังไม่คงที่ ค่า CrCl จากสูตรอาจคลาดเคลื่อน ฉลาก ceftazidime ระบุว่า SCr ที่ใช้ควรเป็นค่าตอนการทำงานของไตคงที่</p></div>
 
   <div class="card" id="kCard" hidden>
@@ -436,9 +437,9 @@ label:has(> #aki) { min-height: 44px; }
   <div class="footer-inner">
     <div class="footer-top">
       <div><h2 class="ftitle">Renal Dose Calculator</h2><div class="fsub">Renal Dose Adjustment Tool</div></div>
-      <div class="credit"><div>พัฒนาโดย</div><div class="org">DoseLogic</div><div>Version 0.1 รอบทดลอง | November 2026</div><div class="manual-link"><a href="manual/" target="_blank" rel="noopener">คู่มือการใช้</a></div></div>
+      <div class="credit"><div>พัฒนาโดย</div><div class="org">DoseLogic</div><div>Version 0.2 รอบทดลอง | January 2027</div><div class="manual-link"><a href="manual/" target="_blank" rel="noopener">คู่มือการใช้</a></div></div>
     </div>
-    <div class="legal">ขนาดยาตามฉลากยา DailyMed สหรัฐ เอกสารกำกับยาอังกฤษ emc แนวทาง IDSA 2009 และตารางของโรงพยาบาลมหาวิทยาลัย (Hamilton 2016, Stanford 2026) ตามลำดับแหล่ง ทุกค่ายังไม่ยืนยัน เครื่องมือนี้ช่วยเภสัชกรคิด ไม่ได้ตัดสินแทน ตรวจกับคำสั่งแพทย์และแนวทางของโรงพยาบาลทุกครั้ง<span id="logNotice" hidden><br>เว็บนี้นับจำนวนการเข้าใช้และเก็บค่าที่ใช้คำนวณแบบไม่ระบุตัวตน (ไม่เก็บอายุ น้ำหนัก ส่วนสูง SCr) เพื่อปรับปรุงเครื่องมือ ห้ามกรอกชื่อหรือ HN ผู้ป่วย</span></div>
+    <div class="legal">ขนาดยาตามฉลากยา DailyMed สหรัฐ เอกสารกำกับยาอังกฤษ emc แนวทาง IDSA 2009 และตารางของโรงพยาบาลมหาวิทยาลัย (Hamilton 2016, Stanford 2026, Nebraska 2026) ตามลำดับแหล่ง ทุกค่ายังไม่ยืนยัน เครื่องมือนี้ช่วยเภสัชกรคิด ไม่ได้ตัดสินแทน ตรวจกับคำสั่งแพทย์และแนวทางของโรงพยาบาลทุกครั้ง<span id="logNotice" hidden><br>เว็บนี้นับจำนวนการเข้าใช้และเก็บค่าที่ใช้คำนวณแบบไม่ระบุตัวตน (ไม่เก็บอายุ น้ำหนัก ส่วนสูง SCr) เพื่อปรับปรุงเครื่องมือ ห้ามกรอกชื่อหรือ HN ผู้ป่วย</span></div>
   </div>
 </footer>
 
@@ -453,9 +454,16 @@ const intervalsOf = drug => drug === 'acyclovir_po' ? [FIVE_DAILY, ...INTERVALS]
 const LIMITS = { age: [18, 110], weight: [20, 250], height: [120, 220], scr: [0.2, 20] };
 // น้ำหนักที่รับได้แต่พบไม่บ่อยในผู้ใหญ่ ต้องกดยืนยันก่อนเห็นผล เลขเดียวกับหน้ายาหยด (พี่เคาะ 2026-12-08 สั่งใช้กับหน้านี้ 2027-01-02)
 const WEIGHT_CHECK = [30, 150];
+// SCr ที่ต้องกดยืนยันก่อนเห็นผล: น้อยกว่าค่าแรก หรือตั้งแต่ค่าหลังขึ้นไป (พิมพ์ 1.5 ตกจุดเป็น 15) ที่มาของเลขอยู่ในสเปกข้อ 4.1 (พี่สั่ง 2027-01-02)
+const SCR_CHECK = [0.4, 10];
+// ยาที่กรอกเป็นกรัม ขนาดต่อครั้งตั้งแต่ค่านี้ให้ตรวจหน่วย (กัน 4500 หรือ 45)
+const GRAM_MAX = 10;
+// ยาที่กรอกเป็น mg ขนาดต่อครั้งน้อยกว่าค่านี้ให้ตรวจหน่วย (กัน 1 ที่หมายถึง 1 g หรือ 10 ที่หมายถึง 10 mg/kg)
+// ขนาดน้อยสุดที่เป็นไปได้คือ acyclovir 2.5 mg/kg ในคนหนัก 20 kg = 50 mg
+const MG_MIN = 50;
 const DIAL_WHO = { HD: 'ผู้ป่วยฟอกเลือด', CAPD: 'ผู้ป่วยล้างไตทางช่องท้อง', APD: 'ผู้ป่วยล้างไตทางช่องท้อง' };
 const DIAL_LINE = { HD: 'ฟอกเลือด (HD)', CAPD: 'ล้างไตทางช่องท้อง (CAPD)', APD: 'ล้างไตทางช่องท้อง (APD)' };
-const SRC_TAG = { US: 'ฉลากสหรัฐ', UK: 'SmPC อังกฤษ', IDSA: 'IDSA 2009', FOGEL: 'Fogel 1998', HAM: 'Hamilton 2016', SHC: 'Stanford 2026' };
+const SRC_TAG = { US: 'ฉลากสหรัฐ', UK: 'SmPC อังกฤษ', IDSA: 'IDSA 2009', FOGEL: 'Fogel 1998', HAM: 'Hamilton 2016', SHC: 'Stanford 2026', NEB: 'Nebraska 2026' };
 const SRC_NOTE = {
   US: n => `ฉลากยา ${n} (DailyMed สหรัฐ)`,
   UK: n => `SmPC ${n} (emc อังกฤษ)`,
@@ -463,20 +471,25 @@ const SRC_NOTE = {
   FOGEL: () => 'Fogel 1998 Am J Kidney Dis',
   HAM: () => 'Hamilton Health Sciences renal dosage adjustment 2016',
   SHC: () => 'Stanford Health Care antimicrobial dosing guide 2026',
+  NEB: () => 'Nebraska Medicine renal dosage adjustment guideline 2026',
 };
 // ขนาดปกติที่มีปุ่มให้กด: [ขนาด, ทุกกี่ชม., แหล่ง, คำอธิบาย] acyclovir ขนาดเป็น mg/kg amoxicillin-clavulanate ขนาดเป็นส่วน amoxicillin
 const DRUGS = {
   ceftriaxone: { name: 'Ceftriaxone', route: 'IV', unit: 'mg', std: [[1000, 24, 'US', ''], [2000, 24, 'US', ''], [2000, 12, 'SHC', 'เยื่อหุ้มสมองอักเสบ']] },
   cefazolin: { name: 'Cefazolin', route: 'IV', unit: 'mg', std: [[1000, 8, 'US', ''], [2000, 8, 'SHC', 'รุนแรง'], [1000, 6, 'US', '']] },
   ceftazidime: { name: 'Ceftazidime', route: 'IV', unit: 'mg', std: [[1000, 8, 'US', ''], [1000, 12, 'US', ''], [2000, 8, 'US', 'รุนแรง']] },
+  // meropenem กับ piperacillin-tazobactam (เพิ่ม 2027-01-02) ขนาดปกติเป็นปุ่มอย่างเดียว (stdOnly) กันคิดครึ่งขนาดจากคำสั่งที่ลดมาแล้ว
+  meropenem: { name: 'Meropenem', route: 'IV', unit: 'mg', stdOnly: true, std: [[1000, 8, 'US', ''], [500, 8, 'US', 'ผิวหนัง'], [2000, 8, 'UK', 'เยื่อหุ้มสมองอักเสบ']] },
+  // กรัมของยารวม 4.5 g = piperacillin 4 g + tazobactam 0.5 g
+  piptazo: { name: 'Piperacillin-tazobactam', route: 'IV', unit: 'g', stdOnly: true, std: [[4.5, 8, 'UK', ''], [4.5, 6, 'US', 'ปอดอักเสบใน รพ.'], [3.375, 6, 'US', '']] },
   acyclovir: { name: 'Acyclovir', route: 'IV', unit: 'mg/kg', std: [[5, 8, 'US', 'เริมผิวหนัง'], [10, 8, 'US', 'สมองอักเสบ งูสวัด']] },
   // ชนิดกิน ขนาดปกติต้องเป็น 1 ใน 3 แบบของฉลาก (stdOnly) refName ใช้ในบรรทัดอ้างอิงของ note ให้แยกจากฉลากชนิดฉีด
   acyclovir_po: { name: 'Acyclovir', refName: 'Acyclovir ชนิดกิน', route: 'oral', unit: 'mg', stdOnly: true, std: [[200, FIVE_DAILY, 'US', 'เริม'], [400, 12, 'US', 'กดอาการเริมซ้ำ'], [800, FIVE_DAILY, 'US', 'งูสวัด']] },
   amoxclav_iv: { name: 'Amoxicillin-clavulanate', route: 'IV', unit: 'amc_iv', std: [[1000, 8, 'UK', '']] },
   amoxclav_po: { name: 'Amoxicillin-clavulanate', route: 'oral', unit: 'amc_po', std: [[500, 8, 'US', ''], [875, 12, 'US', '']] },
 };
-const DRUG_ORDER = ['ceftriaxone', 'cefazolin', 'ceftazidime', 'acyclovir', 'acyclovir_po', 'amoxclav_iv', 'amoxclav_po'];
-const DRUG_LABEL = { ceftriaxone: 'Ceftriaxone IV', cefazolin: 'Cefazolin IV', ceftazidime: 'Ceftazidime IV', acyclovir: 'Acyclovir IV', acyclovir_po: 'Acyclovir กิน', amoxclav_iv: 'Amoxicillin-clavulanate IV', amoxclav_po: 'Amoxicillin-clavulanate กิน' };
+const DRUG_ORDER = ['ceftriaxone', 'cefazolin', 'ceftazidime', 'meropenem', 'piptazo', 'acyclovir', 'acyclovir_po', 'amoxclav_iv', 'amoxclav_po'];
+const DRUG_LABEL = { ceftriaxone: 'Ceftriaxone IV', cefazolin: 'Cefazolin IV', ceftazidime: 'Ceftazidime IV', meropenem: 'Meropenem IV', piptazo: 'Piperacillin-tazobactam IV', acyclovir: 'Acyclovir IV', acyclovir_po: 'Acyclovir กิน', amoxclav_iv: 'Amoxicillin-clavulanate IV', amoxclav_po: 'Amoxicillin-clavulanate กิน' };
 // แถวค่าไต เรียงจากไตดีสุดไปแย่สุด lo hi เป็นตัวเลขตามฉลาก loIn hiIn = รวมค่านั้นไหม
 const ROW = (id, label, lo, loIn, hi, hiIn) => ({ id, label, lo, loIn, hi, hiIn });
 const ROWS = {
@@ -484,6 +497,8 @@ const ROWS = {
   ceftazidime: [ROW('R0', 'CrCl มากกว่า 50', 50, false, null, true), ROW('R1', 'CrCl 31-50', 31, true, 50, true), ROW('R2', 'CrCl 16-30', 16, true, 30, true), ROW('R3', 'CrCl 6-15', 6, true, 15, true), ROW('R4', 'CrCl น้อยกว่า 5', null, true, 5, false)],
   acyclovir: [ROW('R1', 'มากกว่า 50', 50, false, null, true), ROW('R2', '25-50', 25, true, 50, true), ROW('R3', '10-25', 10, true, 25, true), ROW('R4', '0-10', 0, true, 10, true)],
   amoxclav: [ROW('R1', 'CrCl มากกว่า 30', 30, false, null, true), ROW('R2', 'CrCl 10-30', 10, true, 30, true), ROW('R3', 'CrCl น้อยกว่า 10', null, true, 10, false)],
+  meropenem: [ROW('R1', 'CrCl มากกว่า 50', 50, false, null, true), ROW('R2', 'CrCl 26-50', 26, true, 50, true), ROW('R3', 'CrCl 10-25', 10, true, 25, true), ROW('R4', 'CrCl น้อยกว่า 10', null, true, 10, false)],
+  piptazo: [ROW('R1', 'CrCl มากกว่า 40', 40, false, null, true), ROW('R2', 'CrCl 20-40', 20, true, 40, true), ROW('R3', 'CrCl น้อยกว่า 20', null, true, 20, false)],
   // acyclovir กิน แยกตามขนาดปกติ ฉลากสหรัฐ Table 3 หน่วย CrCl ต่อ 1.73 ตร.ม. (800 mg ซ้อนกันที่ 10)
   acyclovir_po_200: [ROW('R1', 'มากกว่า 10', 10, false, null, true), ROW('R2', '0-10', 0, true, 10, true)],
   acyclovir_po_400: [ROW('R1', 'มากกว่า 10', 10, false, null, true), ROW('R2', '0-10', 0, true, 10, true)],
@@ -493,6 +508,14 @@ const CEFTAZIDIME_TABLE = { R1: [1000, 12], R2: [1000, 24], R3: [500, 24], R4: [
 const ACYCLOVIR_TABLE = { R1: [1, 8], R2: [1, 12], R3: [1, 24], R4: [0.5, 24] };
 // acyclovir กิน ขนาดที่ปรับตามแถว [mg, ช่วงห่าง] จาก Table 3 ฉลากสหรัฐ
 const ACYCLOVIR_PO_TABLE = { 200: { R1: [200, FIVE_DAILY], R2: [200, 12] }, 400: { R1: [400, 12], R2: [200, 12] }, 800: { R1: [800, FIVE_DAILY], R2: [800, 8], R3: [800, 12] } };
+// meropenem ฉลากสหรัฐ Table 1 กับ SmPC อังกฤษตรงกัน [ส่วนของขนาดปกติ, ช่วงห่าง]
+const MEROPENEM_TABLE = { R1: [1, 8], R2: [1, 12], R3: [0.5, 12], R4: [0.5, 24] };
+// piperacillin-tazobactam ตามขนาดปกติ แล้วตามแถวค่าไต HD หรือ PD แต่ละทาง [แหล่ง, g, ช่วงห่าง, g ที่เพิ่มหลังฟอก] ทางแรกคือทางแนะนำ
+const PIPTAZO_TABLE = {
+  '4.5/8': { R2: [['UK', 4.5, 8], ['US', 2.25, 6]], R3: [['UK', 4.5, 12], ['US', 2.25, 8]], HD: [['US', 2.25, 12, 0.75], ['UK', 4.5, 12, 2.25]], PD: [['US', 2.25, 12]] },
+  '4.5/6': { R2: [['US', 3.375, 6], ['UK', 4.5, 8]], R3: [['US', 2.25, 6], ['UK', 4.5, 12]], HD: [['US', 2.25, 8, 0.75], ['UK', 4.5, 12, 2.25]], PD: [['US', 2.25, 8]] },
+  '3.375/6': { R2: [['US', 2.25, 6]], R3: [['US', 2.25, 8]], HD: [['US', 2.25, 12, 0.75]], PD: [['US', 2.25, 12]] },
+};
 const EDIT_MARK = '(เภสัชปรับจากที่แนะนำ)';
 // DATA-END
 
@@ -512,7 +535,7 @@ function fmt1(x) { return r1(x).toFixed(1); }
 function fmtInt(n) { return Math.round(n).toLocaleString('en-US'); }
 function fmtDose(n) { return Number.isInteger(n) ? n.toLocaleString('en-US') : (Math.round(n * 10) / 10).toLocaleString('en-US'); }
 // ข้อความความถี่ บนจอ ใน note และในบรรทัดเหตุผล
-function nbq(t) { return esc(t).replace(/q [\d.]+ hr|\d[\d,.]* mg/g, '<span class="nb">$&</span>'); } // ความถี่ และเลขกับ mg ไม่หักคนละบรรทัด ใช้เฉพาะบนจอ
+function nbq(t) { return esc(t).replace(/q [\d.]+ hr|\d[\d,.]* m?g/g, '<span class="nb">$&</span>'); } // ความถี่ และเลขกับ mg หรือ g ไม่หักคนละบรรทัด ใช้เฉพาะบนจอ
 function qTxt(q) { return q === FIVE_DAILY ? '5 ครั้งต่อวัน' : `q ${q} hr`; }
 function qThai(q) { return q === FIVE_DAILY ? '5 ครั้งต่อวัน' : `ทุก ${q} ชม.`; }
 function num(v) { if (v === null || v === undefined) return NaN; const s = String(v).trim(); if (!/^\d+(\.\d+)?$/.test(s)) return NaN; return Number(s); }
@@ -521,6 +544,10 @@ function ibw(sex, h) { return (sex === 'M' ? 50 : 45.5) + 2.3 * (h / 2.54 - 60);
 
 // ใช้เฉพาะตอนถามยืนยันบนจอ ไม่เปลี่ยนผลคำนวณ
 function weightUnusual(w) { return w < WEIGHT_CHECK[0] || w > WEIGHT_CHECK[1]; }
+
+// text = ข้อความในช่อง 08 คือ 0.8 ที่ตกจุดทศนิยม ช่องตัวเลขอ่านเป็น 8 ซึ่งอยู่ในช่วงปกติ
+function scrUnusual(scr, text) { return scr < SCR_CHECK[0] || scr >= SCR_CHECK[1] || scrLostPoint(text); }
+function scrLostPoint(text) { return /^0\d+$/.test(String(text).trim()); }
 
 // ค่าไต p: { sex, age, weight, height, scr, dial } weight ของผู้ป่วย HD = น้ำหนักหลังฟอก
 function kidney(p) {
@@ -572,11 +599,12 @@ function classify(x, rows) {
 
 function amcStr(unit, d) {
   if (unit === 'amc_iv') return d === 1000 ? '1,000/200 mg' : d === 500 ? '500/100 mg' : `${fmtDose(d)}/${fmtDose(d / 5)} mg`;
+  if (unit === 'g') return `${d.toLocaleString('en-US', { maximumFractionDigits: 3 })} g`; // 3.375 ต้องครบ 3 ตำแหน่ง
   if (unit === 'amc_po') return [250, 500, 875].includes(d) ? `${d}/125 mg` : `${fmtDose(d)} mg (amoxicillin)`;
   return `${fmtDose(d)} mg`;
 }
 function doseStr(drug, d) { return amcStr(DRUGS[drug].unit, d); }
-function regOf(dose, q, extra) { return Object.assign({ dose, q, load: null, loadOpt: null, hd: null, basis: '', noteBasis: '', single: false }, extra || {}); }
+function regOf(dose, q, extra) { return Object.assign({ dose, q, load: null, loadOpt: null, hd: null, add: null, basis: '', noteBasis: '', single: false }, extra || {}); }
 
 function choose(out, item, key, title, opts) {
   const recV = opts.find(o => o.rec).v;
@@ -603,6 +631,9 @@ function drugRec(item, k) {
   const bad = [];
   if (!(u.d > 0) || !intervalsOf(item.drug).includes(u.q)) bad.push(item.drug === 'acyclovir' ? 'กรอกขนาดปกติเป็น mg/kg และช่วงห่าง' : 'กรอกขนาดปกติถ้าไตปกติและช่วงห่าง');
   if (!(o.d > 0) || !intervalsOf(item.drug).includes(o.q)) bad.push('กรอกขนาดที่แพทย์สั่งและช่วงห่าง');
+  else if (D.unit === 'g' && o.d >= GRAM_MAX) bad.push('ยานี้กรอกขนาดต่อครั้งเป็นกรัม เช่น 4.5 ตรวจตัวเลขและหน่วยอีกครั้ง');
+  else if (D.unit !== 'g' && o.d < MG_MIN) bad.push(`ยานี้กรอกขนาดต่อครั้งเป็น mg${D.unit === 'mg/kg' ? ' ไม่ใช่ mg/kg เช่น 500' : `${D.unit === 'mg' ? '' : ' ของ amoxicillin'} เช่น ${D.std[0][0]}`} ตรวจตัวเลขและหน่วยอีกครั้ง`);
+  else if (D.unit !== 'g' && D.unit !== 'mg/kg' && u.d < MG_MIN) bad.push(`ขนาดปกติของยานี้เป็น mg เช่น ${D.std[0][0]} ตรวจตัวเลขและหน่วยอีกครั้ง`);
   if (bad.length) return Object.assign(out, { ok: false, msg: bad.join(' ') });
   const dial = k.dial;
   const oDaily = o.d * 24 / o.q;
@@ -656,6 +687,54 @@ function drugRec(item, k) {
         if (severe) d = d * 1.5;
         if (u.d * 24 / u.q < d * 24 / q) out.reg = regOf(u.d, u.q, { basis: `${row.label} ขนาดตามข้อบ่งใช้ต่ำกว่าตารางไต ใช้ขนาดที่ต่ำกว่า`, noteBasis: nb });
         else out.reg = regOf(d, q, { loadOpt: 1000, basis: `${row.label} ตามตารางไต${severe ? ' ติดเชื้อรุนแรงเพิ่ม 50%' : ''} เริ่มด้วย loading 1 g ได้`, noteBasis: [nb, severe ? 'ติดเชื้อรุนแรง เพิ่ม 50%' : ''].filter(Boolean).join(' ') });
+      }
+    }
+  } else if (item.drug === 'meropenem') {
+    const half = u.d / 2, mg = d => `${fmtInt(d)} mg`;
+    out.src = u.d === 2000 ? ['UK', 'SHC'] : ['US', 'UK'];
+    if (!D.std.some(s => s[0] === u.d && s[1] === u.q)) { out.nodata = true; out.nodataWhy = 'regimen'; out.src = []; }
+    else if (dial === 'HD') {
+      // ฉลากสหรัฐเขียนว่าข้อมูลไม่พอ SmPC ใช้แถวน้อยกว่า 10 แล้วให้หลังฟอก
+      const shc = u.d === 500 && choose(out, item, 'path', 'ขนาดในผู้ป่วยฟอกเลือด', [
+        { v: 'uk', label: `ครึ่งขนาดปกติ ทุก 24 ชม. = ${mg(half)}`, rec: true, why: 'SmPC อังกฤษ' },
+        { v: 'shc', label: '500 mg ทุก 24 ชม.', rec: false, why: 'Stanford 2026' },
+      ]) === 'shc';
+      out.src = u.d === 500 ? [shc ? 'SHC' : 'UK'] : ['UK', 'SHC'];
+      out.reg = regOf(shc ? 500 : half, 24, { hd: 'afterOnHD', basis: `${shc ? '500 mg' : 'ครึ่งขนาดปกติ'} ทุก 24 ชม. วันที่ฟอกให้หลังฟอกเสร็จ`, noteBasis: shc ? '' : 'ครึ่งขนาดปกติ' });
+    } else if (dial !== 'none') {
+      out.info.push('ฉลากสหรัฐและอังกฤษไม่มีขนาดสำหรับล้างไตทางช่องท้อง');
+      if (u.d === 500) { out.src = ['NEB', 'HAM']; out.reg = regOf(500, 24, { basis: '500 mg ทุก 24 ชม.' }); }
+      else {
+        const neb = choose(out, item, 'path', 'ขนาดในผู้ป่วยล้างไตทางช่องท้อง', [
+          { v: 'neb', label: `ครึ่งขนาดปกติ ทุก 24 ชม. = ${mg(half)}`, rec: true, why: 'Nebraska 2026' },
+          { v: 'ham', label: `ขนาดปกติ ทุก 24 ชม. = ${mg(u.d)}`, rec: false, why: 'Hamilton 2016' },
+        ]) === 'neb';
+        out.src = [neb ? 'NEB' : 'HAM'];
+        out.reg = regOf(neb ? half : u.d, 24, { basis: `${neb ? 'ครึ่งขนาดปกติ' : 'ขนาดปกติ'} ทุก 24 ชม.`, noteBasis: neb ? 'ครึ่งขนาดปกติ' : 'ขนาดปกติ ห่างทุก 24 ชม.' });
+      }
+    } else {
+      const { row, boundary } = pickRow(out, item, k.crcl, ROWS.meropenem, 'CrCl');
+      const [part, q] = MEROPENEM_TABLE[row.id], what = part === 1 ? 'ขนาดปกติ' : 'ครึ่งขนาดปกติ';
+      out.reg = regOf(u.d * part, q, {
+        basis: row.id === 'R1' ? `${row.label} ขนาดปกติ` : `${row.label} ${what} ทุก ${q} ชม.`,
+        noteBasis: boundary ? `CrCl อยู่ขอบช่วง เลือกแถว ${row.label} mL/min` : row.id === 'R1' ? '' : `${what} ช่วง ${row.label} mL/min`,
+      });
+    }
+    if (u.d === 2000 && out.reg && dial !== 'CAPD' && dial !== 'APD' && out.reg.q !== 8) out.info.push('SmPC อังกฤษเขียนว่าข้อมูลการปรับขนาดของ 2 g มีจำกัด');
+  } else if (item.drug === 'piptazo') {
+    const T = PIPTAZO_TABLE[`${u.d}/${u.q}`];
+    if (!T) { out.nodata = true; out.nodataWhy = 'regimen'; }
+    else {
+      const row = dial === 'none' ? pickRow(out, item, k.crcl, ROWS.piptazo, 'CrCl').row : null;
+      if (row && row.id === 'R1') { out.src = u.d === 3.375 ? ['US'] : u.q === 6 ? ['US', 'UK'] : ['UK']; out.reg = regOf(u.d, u.q, { basis: `${row.label} ขนาดปกติ` }); }
+      else {
+        const ways = T[row ? row.id : dial === 'HD' ? 'HD' : 'PD'];
+        const txt = ([, d, q, add]) => `${doseStr('piptazo', d)} ทุก ${q} ชม.${add ? ` และเพิ่ม ${doseStr('piptazo', add)} หลังฟอกทุกครั้ง` : ''}`;
+        const v = ways.length === 1 ? null : choose(out, item, 'path', row ? `ขนาดเมื่อ ${row.label}` : 'ขนาดในผู้ป่วยฟอกเลือด', ways.map((w, i) => ({ v: w[0].toLowerCase(), label: txt(w), rec: i === 0, why: SRC_TAG[w[0]] })));
+        const way = ways.find(w => w[0].toLowerCase() === v) || ways[0];
+        out.src = [way[0]];
+        out.reg = regOf(way[1], way[2], { hd: way[3] ? 'extraAfter' : null, add: way[3] || null, basis: `${row ? `${row.label} ` : ''}${txt(way)}${row || dial === 'HD' ? '' : ' ไม่ต้องให้เพิ่ม'}`, noteBasis: row ? `ช่วง ${row.label} mL/min` : '' });
+        out.info.push('ขนาดนี้สำหรับหยด 30 นาที ไม่ใช่แบบหยดนาน 4 ชม.');
       }
     }
   } else if (item.drug === 'acyclovir') {
@@ -797,7 +876,7 @@ function regText(drug, r) {
   const lead = r.load ? `${n} loading ${ds(r.load)} ${rt} แล้ว ` : `${n} `;
   const body = r.q === null ? `${ds(r.dose)} ${rt} หลังฟอกเลือดเสร็จทุกครั้ง` : `${ds(r.dose)} ${rt} ${qTxt(r.q)}`;
   let t = lead + body;
-  if (r.hd === 'extraAfter') t += ` และให้เพิ่ม ${ds(r.dose)} หลังฟอกเลือดเสร็จทุกครั้ง`;
+  if (r.hd === 'extraAfter') t += ` และให้เพิ่ม ${ds(r.add ?? r.dose)} หลังฟอกเลือดเสร็จทุกครั้ง`;
   if (r.hd === 'afterOnHD') t += ' วันที่ฟอกให้หลังฟอกเลือดเสร็จ';
   if (r.hd === 'endExtra') t += ` และให้ ${ds(500)} เมื่อฟอกเลือดเสร็จทุกครั้ง`;
   if (r.hd === 'duringEnd') t += ` และให้เพิ่ม ${ds(500)} ระหว่างฟอกเลือด และอีกครั้งเมื่อฟอกเสร็จ`;
@@ -837,7 +916,7 @@ function buildNote(p, k, rows) {
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const todayISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
-const STATE = { sex: null, dial: 'none', weightOk: null, items: [], nextId: 1 }; // weightOk = น้ำหนักที่กดยืนยันแล้ว
+const STATE = { sex: null, dial: 'none', weightOk: null, scrOk: null, items: [], nextId: 1 }; // weightOk scrOk = ข้อความในช่องที่กดยืนยันแล้ว
 
 function newItem(drug) {
   const s = DRUGS[drug].std[0];
@@ -856,21 +935,22 @@ function stdLabel(it, s) { return DRUGS[it.drug].unit === 'mg/kg' ? `${fmtDose(s
 function stdButtons(it) {
   return DRUGS[it.drug].std.map((s, i) => `<button type="button" data-std="${i}" data-id="${it.id}" aria-pressed="false">${esc(stdLabel(it, s))}${s[3] ? ` <span class="small">${esc(s[3])}</span>` : ''}</button>`).join('');
 }
+function doseUnit(drug) { const u = DRUGS[drug].unit; return u.startsWith('amc') ? 'mg amoxicillin' : u === 'g' ? 'g' : 'mg'; } // หน่วยของช่องกรอกขนาดต่อครั้ง
 function usualSummary(it) {
   if (!(it.usual.d > 0)) return 'ยังไม่ได้กรอก';
   return stdLabel(it, [it.usual.d, it.usual.q]) + (!it.usualTouched && it.drug !== 'acyclovir' ? ' เท่าที่สั่ง' : '');
 }
 // การ์ดยาแบบเรียบ: ยา กับขนาดที่แพทย์สั่ง บรรทัดเดียว ขนาดปกติพับเก็บ (ยกเว้น acyclovir ที่ต้องเลือก mg/kg เสมอ)
 function drugCardShell(it) {
-  const D = DRUGS[it.drug], amc = D.unit.startsWith('amc');
-  const usualFields = `<div class="field"><label for="ud${it.id}">ขนาดปกติถ้าไตปกติ (${D.unit === 'mg/kg' ? 'mg/kg' : amc ? 'mg amoxicillin' : 'mg'})</label><div class="pair"><input id="ud${it.id}" data-f="ud" type="number" inputmode="decimal" min="0" step="any" value="${Number.isFinite(it.usual.d) ? it.usual.d : ''}">${intervalSelect(`uq${it.id}`, it.usual.q, it.drug).replace('<select', '<select data-f="uq" aria-label="ช่วงห่างของขนาดปกติ"')}</div></div>`;
+  const D = DRUGS[it.drug], amc = D.unit.startsWith('amc'), unit = doseUnit(it.drug);
+  const usualFields = `<div class="field"><label for="ud${it.id}">ขนาดปกติถ้าไตปกติ (${D.unit === 'mg/kg' ? 'mg/kg' : unit})</label><div class="pair"><input id="ud${it.id}" data-f="ud" type="number" inputmode="decimal" min="0" step="any" value="${Number.isFinite(it.usual.d) ? it.usual.d : ''}">${intervalSelect(`uq${it.id}`, it.usual.q, it.drug).replace('<select', '<select data-f="uq" aria-label="ช่วงห่างของขนาดปกติ"')}</div></div>`;
   return `
   <div class="card" data-card="${it.id}">
     <div class="band"><h2>${esc(D.name)}</h2><span>${esc(D.route)}</span></div>
     <div class="card-body">
       <div class="fields f2">
         <div class="field"><label for="drug${it.id}">ยา</label><select id="drug${it.id}" data-f="drug">${DRUG_ORDER.map(k => `<option value="${k}"${k === it.drug ? ' selected' : ''}>${esc(DRUG_LABEL[k])}</option>`).join('')}</select></div>
-        <div class="field"><label for="od${it.id}">แพทย์สั่ง (${amc ? 'mg amoxicillin' : 'mg ต่อครั้ง'})</label><div class="pair"><input id="od${it.id}" data-f="od" type="number" inputmode="decimal" min="0" step="any" value="${Number.isFinite(it.ordered.d) ? it.ordered.d : ''}">${intervalSelect(`oq${it.id}`, it.ordered.q, it.drug).replace('<select', '<select data-f="oq" aria-label="ช่วงห่างที่แพทย์สั่ง"')}</div></div>
+        <div class="field"><label for="od${it.id}">แพทย์สั่ง (${amc ? unit : `${unit} ต่อครั้ง`})</label><div class="pair"><input id="od${it.id}" data-f="od" type="number" inputmode="decimal" min="0" step="any" value="${Number.isFinite(it.ordered.d) ? it.ordered.d : ''}">${intervalSelect(`oq${it.id}`, it.ordered.q, it.drug).replace('<select', '<select data-f="oq" aria-label="ช่วงห่างที่แพทย์สั่ง"')}</div></div>
       </div>
       ${it.drug === 'acyclovir' || D.stdOnly ? `<div class="field"><span class="label" id="ind${it.id}">${D.stdOnly ? 'ขนาดปกติตามฉลาก' : 'ขนาดตามข้อบ่งใช้'}</span><div class="seg${D.stdOnly ? ' po' : ''}" role="group" aria-labelledby="ind${it.id}">${stdButtons(it)}</div></div>` : ''}
       ${D.stdOnly ? '' : `<details class="fold" data-usual="${it.id}"${it.usualOpen ? ' open' : ''}><summary>ขนาดปกติ <span class="sum" data-usual-sum></span></summary>
@@ -919,7 +999,7 @@ function renderResult(it, res, k) {
   for (const c of res.cautions) parts.push(`<div class="msg"><div class="lab">ข้อควรระวัง</div><p>${esc(c)}</p></div>`);
   if (!res.nodata) {
     const base = res.suggested || res.reg;
-    parts.push(`<details class="fold"${res.reg.edited || it.editOpen ? ' open' : ''} data-edit="${it.id}"><summary>แก้ขนาดที่แนะนำใน note</summary><div><div class="editor"><div class="field"><label for="ed${it.id}">ขนาด (${it.drug.startsWith('amoxclav') ? 'mg amoxicillin' : 'mg'})</label><input id="ed${it.id}" data-f="ed" type="number" inputmode="decimal" min="0" step="any" value="${res.reg.dose}"></div>
+    parts.push(`<details class="fold"${res.reg.edited || it.editOpen ? ' open' : ''} data-edit="${it.id}"><summary>แก้ขนาดที่แนะนำใน note</summary><div><div class="editor"><div class="field"><label for="ed${it.id}">ขนาด (${doseUnit(it.drug)})</label><input id="ed${it.id}" data-f="ed" type="number" inputmode="decimal" min="0" step="any" value="${res.reg.dose}"></div>
       ${base.q === null ? '' : `<div class="field"><label for="eq${it.id}">ช่วงห่าง</label>${intervalSelect(`eq${it.id}`, res.reg.q, it.drug).replace('<select', '<select data-f="eq"')}</div>`}
       ${res.reg.edited ? `<button type="button" class="btn" data-reset="${it.id}">ใช้ค่าที่แนะนำ</button>` : ''}</div></div></details>`);
   }
@@ -949,20 +1029,33 @@ function renderKidney(p, k) {
     </div></details>`;
 }
 
-// ถามยืนยันน้ำหนักที่พบไม่บ่อย ตอบ true ระหว่างรอ แก้น้ำหนักแล้วต้องยืนยันใหม่
-function weightGate(p, k) {
-  if (STATE.weightOk !== p.weight) STATE.weightOk = null;
-  const box = $('#weightMsg'), unusual = k.ok && weightUnusual(p.weight), wait = unusual && STATE.weightOk === null;
-  box.hidden = !unusual;
-  if (!unusual) return false;
+// ถามยืนยันน้ำหนักและ SCr ที่พบไม่บ่อย ตอบ true ระหว่างรอ แก้ค่าไหนต้องยืนยันค่านั้นใหม่
+// ยืนยันค่าหนึ่งแล้วปุ่มอยู่ที่เดิม กดไม่ได้ และข้อความไม่สั้นลง ไม่งั้นปุ่มถัดไปเลื่อนมาแทน ดับเบิลคลิกจะยืนยันทั้งสองค่า
+function confirmGate(p, k) {
+  const text = { weightOk: $('#weight').value.trim(), scrOk: $('#scr').value.trim() };
+  for (const id in text) if (STATE[id] !== text[id]) STATE[id] = null;
   const nb = t => `<span class="nb">${t}</span>`; // ไม่หักกลางเลขกับหน่วย
-  const w = `${p.dial === 'HD' ? 'น้ำหนักหลังฟอก' : 'น้ำหนัก'} ${nb(`${p.weight} kg`)}`;
-  const why = `${w} อยู่นอกช่วงที่พบบ่อยในผู้ใหญ่ ${nb(`(${WEIGHT_CHECK[0]} ถึง ${WEIGHT_CHECK[1]} kg)`)}`;
-  const html = wait
-    ? `<div class="lab">ยืนยันน้ำหนักก่อน</div><p><b>${why}</b></p><p>ตรวจว่าพิมพ์ถูก และเป็นน้ำหนักจริงของผู้ป่วย ก่อนดูค่าไตและขนาดยา</p><div class="weight-ok"><button type="button" id="weightOk">ยืนยัน ${w} ถูกต้อง</button></div>`
-    : `<div class="lab">ข้อควรระวัง</div><p>${why} ${nb('ยืนยันแล้วว่าถูกต้อง')}</p>`;
+  const odd = [], range = r => `อยู่นอกช่วงที่พบบ่อยในผู้ใหญ่ ${nb(`(${r})`)}`;
+  if (k.ok && weightUnusual(p.weight)) {
+    const name = `${p.dial === 'HD' ? 'น้ำหนักหลังฟอก' : 'น้ำหนัก'} ${nb(`${p.weight} kg`)}`;
+    odd.push({ id: 'weightOk', head: 'น้ำหนัก', name, why: `${name} ${range(`${WEIGHT_CHECK[0]} ถึง ${WEIGHT_CHECK[1]} kg`)}`, check: 'ตรวจว่าพิมพ์ถูก และเป็นน้ำหนักจริงของผู้ป่วย' });
+  }
+  if (k.ok && p.dial === 'none' && scrUnusual(p.scr, text.scrOk)) {
+    const name = `SCr ${nb(`${p.scr} mg/dL`)}`;
+    const why = scrLostPoint(text.scrOk)
+      ? `ช่อง SCr พิมพ์ว่า ${nb(text.scrOk)} เครื่องมืออ่านเป็น ${nb(`${p.scr} mg/dL`)} อาจตกจุดทศนิยม ${nb(`(0.${text.scrOk.slice(1)})`)}`
+      : `${name} ${range(`${SCR_CHECK[0]} ถึงน้อยกว่า ${SCR_CHECK[1]} mg/dL`)}`;
+    odd.push({ id: 'scrOk', head: ' SCr ', name, why, check: 'ตรวจว่าพิมพ์ถูก จุดทศนิยมครบ และเป็นหน่วย mg/dL' });
+  }
+  const box = $('#confirmMsg'), wait = odd.some(o => STATE[o.id] === null);
+  box.hidden = !odd.length;
   box.classList.toggle('wait', wait);
-  // เขียนใหม่เฉพาะเมื่อข้อความเปลี่ยน หน้านี้คำนวณซ้ำตอนช่องน้ำหนักเสียโฟกัส ถ้าปุ่มถูกแทนที่ระหว่างกดลงกับปล่อย จะกดไม่ติด
+  const html = wait
+    ? `<div class="lab">ยืนยัน${odd.map(o => o.head).join('และ')}ก่อน</div>${odd.map(o => `<p><b>${o.why}</b></p>`).join('')}<p>${odd.length > 1 ? 'ตรวจว่าพิมพ์ถูกทั้งสองค่า' : odd[0].check} ก่อนดูค่าไตและขนาดยา</p><div class="confirm-ok">${odd.map(o => STATE[o.id] === null
+      ? `<button type="button" id="${o.id}">ยืนยัน ${o.name} ถูกต้อง</button>`
+      : `<button type="button" disabled>ยืนยันแล้วว่า ${o.name} ถูกต้อง</button>`).join('')}</div>`
+    : odd.length ? `<div class="lab">ข้อควรระวัง</div>${odd.map(o => `<p>${o.why} ${nb('ยืนยันแล้วว่าถูกต้อง')}</p>`).join('')}` : '';
+  // เขียนใหม่เฉพาะเมื่อข้อความเปลี่ยน หน้านี้คำนวณซ้ำตอนช่องที่กรอกเสียโฟกัส ถ้าปุ่มถูกแทนที่ระหว่างกดลงกับปล่อย จะกดไม่ติด
   if (box.html !== html) { box.innerHTML = html; box.html = html; }
   return wait;
 }
@@ -976,7 +1069,7 @@ function update() {
   const touched = ['#age', '#weight', '#height', '#scr'].some(s => $(s).value !== '') || STATE.sex;
   msg.hidden = k.ok || !touched;
   if (!k.ok) { msg.querySelector('.lab').textContent = k.unsupported ? 'ยังไม่รองรับ' : 'ยังคำนวณไม่ได้'; msg.querySelector('p').textContent = k.msg; }
-  if (weightGate(p, k)) k = { ok: false }; // ระหว่างรอ ส่วนที่เหลือทำเหมือนยังคำนวณไม่ได้ ไม่มีค่าไต ขนาดยา note และสถิติ
+  if (confirmGate(p, k)) k = { ok: false }; // ระหว่างรอ ส่วนที่เหลือทำเหมือนยังคำนวณไม่ได้ ไม่มีค่าไต ขนาดยา note และสถิติ
   $('#akiMsg').hidden = !(k.ok && STATE.dial === 'none' && $('#aki').checked);
   renderKidney(p, k);
   const rows = [];
@@ -1009,7 +1102,8 @@ document.addEventListener('click', e => {
     const c = sb.closest('[data-card]'), udf = c.querySelector('[data-f="ud"]'), uqf = c.querySelector('[data-f="uq"]'); if (udf) udf.value = s[0]; if (uqf) uqf.value = s[1];
     update(); return;
   }
-  if (e.target.closest('#weightOk')) { STATE.weightOk = patient().weight; update(); return; }
+  const okb = e.target.closest('#weightOk, #scrOk');
+  if (okb) { STATE[okb.id] = $(okb.id === 'weightOk' ? '#weight' : '#scr').value.trim(); update(); return; }
   const rm = e.target.closest('button[data-remove]');
   if (rm) { STATE.items = STATE.items.filter(x => x.id !== Number(rm.dataset.remove)); renderCards(); return; }
   const rs = e.target.closest('button[data-reset]');
@@ -1113,7 +1207,7 @@ $('#clear').addEventListener('click', () => {
    ไม่ส่งชื่อ HN อายุ วันที่ น้ำหนัก ส่วนสูง SCr ส่งยา 1 ตัวต่อ 1 แถว เมื่อตัวเลขนิ่ง 8 วินาที และตอนกดคัดลอก
    ปิดเองเมื่อเปิดจากไฟล์ในเครื่อง ใน Chrome อัตโนมัติ (ทดสอบ ถ่ายรูปคู่มือ) และเมื่อมี ?nolog ในลิงก์ ---------- */
 const LOG_URL = 'https://script.google.com/macros/s/AKfycbyelczLFGoo5j3icdHnCxg07gW3FbS3s95XX7grzbulcAfHgzEh0SByhl44W-89bs580A/exec';
-const LOG_VER = '0.1';
+const LOG_VER = '0.2';
 let logExampleAt = 0, logUserAt = 0;
 const logPend = { timer: 0, last: '', rows: null };
 function logOn() {

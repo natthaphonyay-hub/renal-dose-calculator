@@ -36,8 +36,8 @@ function kidneyBlock(title, p) {
   return k;
 }
 function drugBlock(k, item, explain) {
-  const r = E.drugRec(item, k);
-  L.push(`**${E.DRUGS[item.drug].name}** ขนาดปกติ ${item.usual.d}${item.drug === 'acyclovir' ? ' mg/kg' : ' mg'} ทุก ${item.usual.q} ชม. แพทย์สั่ง ${item.ordered.d} mg ทุก ${item.ordered.q} ชม.`, '');
+  const r = E.drugRec(item, k), unit = E.DRUGS[item.drug].unit === 'g' ? 'g' : 'mg';
+  L.push(`**${E.DRUGS[item.drug].name}** ขนาดปกติ ${item.usual.d} ${item.drug === 'acyclovir' ? 'mg/kg' : unit} ทุก ${item.usual.q} ชม. แพทย์สั่ง ${item.ordered.d} ${unit} ทุก ${item.ordered.q} ชม.`, '');
   for (const c of r.choices) L.push(`- ${c.title}: ${c.opts.map(o => `${o.label}${o.rec ? ' (แนะนำ)' : ''}`).join(' / ')} ใช้ "${c.opts.find(o => o.v === c.value).label}"`);
   L.push(`- ${explain}`);
   L.push(`- ผล: ${r.nodata ? r.statusText : E.regText(item.drug, r.reg)} | ${r.statusText}`, '');
@@ -57,6 +57,13 @@ k = kidneyBlock('6 หญิง 55 ปี CAPD', P('F', 55, 52, 155, NaN, 'CAPD'
 drugBlock(k, it('ceftazidime', 1000, 8, 1000, 8), 'loading 1 g แล้ว 500 mg ทุก 24 ชม. ตามฉลาก');
 k = kidneyBlock('7 ชาย 72 ปี ตับผิดปกติ ไม่ฟอก', P('M', 72, 55, 160, 2.1));
 drugBlock(k, it('ceftriaxone', 2000, 12, 2000, 12, { liver: true }), `ตับผิดปกติและ CrCl ${f(k.crcl, 1)} ไม่เกิน 30 แพทย์สั่งวันละ 4 g เกิน 2 g จึงแนะนำ 2 g ทุก 24 ชม.`);
+
+k = kidneyBlock('8 ชาย 72 ปี ไม่ฟอก ยาที่เพิ่ม 2027-01-02 (คน A)', P('M', 72, 55, 160, 2.1));
+drugBlock(k, it('meropenem', 1000, 8, 1000, 8), `CrCl ${f(k.crcl, 1)} มากกว่า 25 แต่น้อยกว่า 26 ไม่อยู่แถวไหน ขึ้น 2 แถว แถวแนะนำคือแถวขนาดสูงกว่า 26-50 = ขนาดเต็ม 1,000 mg ทุก 12 ชม. (แถว 10-25 คือ 1,000 / 2 = 500 mg ทุก 12 ชม.)`);
+drugBlock(k, it('piptazo', 4.5, 6, 4.5, 6), `CrCl ${f(k.crcl, 1)} อยู่แถว 20-40 ฉลากสหรัฐช่องปอดอักเสบในโรงพยาบาล 3.375 g ทุก 6 ชม. (SmPC อังกฤษ 4.5 g ทุก 8 ชม.)`);
+k = kidneyBlock('9 ชาย 60 ปี ฟอกเลือด ยาที่เพิ่ม 2027-01-02', P('M', 60, 58, 165, NaN, 'HD'));
+drugBlock(k, it('meropenem', 2000, 8, 2000, 8), 'ครึ่งขนาดปกติ 2,000 / 2 = 1,000 mg ทุก 24 ชม. วันที่ฟอกให้หลังฟอกเสร็จ');
+drugBlock(k, it('piptazo', 4.5, 8, 4.5, 8), 'ฉลากสหรัฐแถวฟอกเลือด 2.25 g ทุก 12 ชม. และเพิ่ม 0.75 g หลังฟอกทุกครั้ง');
 
 writeFileSync(join(here, '..', 'docs', 'ตารางตรวจมือ-การคำนวณ.md'), L.join('\n') + '\n');
 console.log('เขียน docs/ตารางตรวจมือ-การคำนวณ.md แล้ว', L.length, 'บรรทัด');

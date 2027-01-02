@@ -1,7 +1,7 @@
 // ทดสอบหน้าเว็บจริงใน Chrome แบบคนกด: กดเพศ การฟอกไต กรอกช่อง เลือกยา กรอกขนาด เลือกตัวเลือก แก้ขนาด
 // แล้วอ่านขนาดที่แนะนำ ป้ายเทียบคำสั่ง และข้อความ note บนจอ เทียบกับตัวคำนวณที่โหลดแยกใน Node
 // และตรวจว่าไม่มีอะไรล้นจอที่ความกว้าง 300 ถึง 1280 px ถ่ายภาพจอไว้ที่ tmp/shots/
-// น้ำหนักนอก 30 ถึง 150 kg ต้องไม่มีผลใดบนจอจนกว่าจะกดยืนยัน (กดด้วยเมาส์และแป้นพิมพ์จริง)
+// น้ำหนักนอก 30 ถึง 150 kg และ SCr น้อยกว่า 0.4 ตั้งแต่ 10 หรือพิมพ์ 08 ต้องไม่มีผลใดบนจอจนกว่าจะกดยืนยัน (กดด้วยเมาส์และแป้นพิมพ์จริง)
 // ใช้: node tests/e2e-ui.mjs [จำนวนโจทย์สุ่ม=300]   (ต้องมี Google Chrome ที่ตำแหน่งปกติของ macOS)
 import { spawn } from 'node:child_process';
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -89,10 +89,10 @@ async function realType(sel, text) {
 }
 // จับสิ่งที่จะส่งเข้าชีตสถิติ และย่นเวลารอ 8 วินาทีเหลือ 1 วินาที
 const SPY = `(() => { window.__sent = []; logSend = (kind, d) => __sent.push([kind, d.event, d.weight ?? d.crcl]); const wait = window.setTimeout; window.setTimeout = (f, ms, ...a) => wait(f, ms === 8000 ? 1000 : ms, ...a); return true; })()`;
-// เลขกับหน่วย หรือช่วงน้ำหนัก ที่หักคนละบรรทัดในกล่อง วัดจากตำแหน่งตัวหนังสือจริง
+// เลขกับหน่วย หรือช่วงน้ำหนักกับ SCr ที่หักคนละบรรทัดในกล่อง วัดจากตำแหน่งตัวหนังสือจริง
 const CUT = `(sel => {
   const out = [], walk = document.createTreeWalker(document.querySelector(sel), NodeFilter.SHOW_TEXT);
-  for (let n; (n = walk.nextNode());) for (const m of n.data.matchAll(/\\(30 ถึง 150 (kg|กก\\.)\\)|[\\d.]+ (kg|กก\\.)|ยืนยันแล้วว่าถูกต้อง/g)) {
+  for (let n; (n = walk.nextNode());) for (const m of n.data.matchAll(/\\(30 ถึง 150 (kg|กก\\.)\\)|\\(0\\.4 ถึงน้อยกว่า 10 mg\\/dL\\)|[\\d.]+ (kg|กก\\.|mg\\/dL)|ยืนยันแล้วว่าถูกต้อง/g)) {
     const r = document.createRange(); r.setStart(n, m.index); r.setEnd(n, m.index + m[0].length);
     if (new Set([...r.getClientRects()].map(b => Math.round(b.top))).size > 1) out.push(m[0]);
   }
@@ -133,7 +133,7 @@ const H = String.raw`
     },
     gate() {
       const seen = s => { const el = document.querySelector(s); return !!el && !el.closest('[hidden]'); };
-      return { wait: seen('#weightOk'), kidney: seen('#kCard'), note: seen('#noteCard'), results: document.querySelectorAll('[data-result] *').length };
+      return { wait: [seen('#weightOk'), seen('#scrOk')], kidney: seen('#kCard'), note: seen('#noteCard'), results: document.querySelectorAll('[data-result] *').length };
     },
   }; true`;
 
@@ -148,17 +148,18 @@ function makeCase(i) {
   const std = E.DRUGS[drug].std;
   const u = pick(std);
   const po = drug === 'acyclovir_po';
-  const ordD = drug === 'acyclovir' ? step(150, 1200, 50) : po ? pick([u[0], 200, 400, 800]) : pick([u[0], u[0], drug.startsWith('amoxclav') ? 875 : 2000, 500]);
+  const gram = E.DRUGS[drug].unit === 'g';
+  const ordD = drug === 'acyclovir' ? step(150, 1200, 50) : po ? pick([u[0], 200, 400, 800]) : gram ? pick([u[0], u[0], 4.5, 3.375, 2.25]) : pick([u[0], u[0], drug.startsWith('amoxclav') ? 875 : 2000, 500]);
   return {
-    p: { sex: pick(['M', 'F']), age: step(18, 99, 1), weight: step(30, 180, 0.1), height: step(140, 195, 1), scr: step(0.4, 9, 0.01), dial },
+    p: { sex: pick(['M', 'F']), age: step(18, 99, 1), weight: step(30, 180, 0.1), height: step(140, 195, 1), scr: rnd() < 0.15 ? pick([step(0.2, 0.39, 0.01), step(10, 20, 0.1)]) : step(0.4, 9.99, 0.01), dial },
     item: { drug, usual: { d: u[0], q: u[1] }, ordered: { d: ordD, q: po ? pick([u[1], E.FIVE_DAILY, 8, 12]) : pick([u[1], 8, 12, 24]) }, sel: {}, edit: null, severe: null, liver: rnd() < 0.3 },
-    clickStd: !po || rnd() < 0.7, // acyclovir กิน บางโจทย์ไม่กดขนาดปกติ ให้ขนาดปกติตามที่สั่งเอง
-    choose: rnd() < 0.5, edit: rnd() < 0.15 ? { d: step(100, 1500, 50), q: pick([12, 24]) } : null,
+    clickStd: !E.DRUGS[drug].stdOnly || rnd() < 0.7, // ยาที่ขนาดปกติเป็นปุ่ม บางโจทย์ไม่กด ให้ขนาดปกติตามที่สั่งเอง
+    choose: rnd() < 0.5, edit: rnd() < 0.15 ? { d: gram ? step(0.5, 4.5, 0.125) : step(100, 1500, 50), q: pick([12, 24]) } : null,
   };
 }
 
 let checked = 0, bad = 0;
-const stat = { note: 0, rec: 0, nodata: 0, choice: 0, alt: 0, edit: 0, confirm: 0, dial: {} };
+const stat = { note: 0, rec: 0, nodata: 0, choice: 0, alt: 0, edit: 0, confirm: 0, confirmScr: 0, dial: {}, drug: {} };
 const fail = (msg, extra) => { bad++; if (bad <= 15) console.log('ไม่ตรง', msg, extra ? JSON.stringify(extra) : ''); };
 await load(1280);
 for (let i = 0; i < N; i++) {
@@ -169,9 +170,10 @@ for (let i = 0; i < N; i++) {
   await ev(`__t.click('button[data-dial="${c.p.dial}"]')`);
   await ev(`__t.type('#age', '${c.p.age}')`); await ev(`__t.type('#height', '${c.p.height}')`); await ev(`__t.type('#weight', '${c.p.weight}')`);
   if (c.p.dial === 'none') await ev(`__t.type('#scr', '${c.p.scr}')`);
-  const need = c.p.weight < 30 || c.p.weight > 150, g = await ev('__t.gate()');
-  if (g.wait !== need || g.kidney === need || g.note === need || (g.results > 0) === need) fail('การรอยืนยันน้ำหนัก', { weight: c.p.weight, g });
-  if (need && g.wait) { await ev(`__t.click('#weightOk')`); stat.confirm++; }
+  const askW = c.p.weight < 30 || c.p.weight > 150, askS = c.p.dial === 'none' && (c.p.scr < 0.4 || c.p.scr >= 10), need = askW || askS, g = await ev('__t.gate()');
+  if (g.wait[0] !== askW || g.wait[1] !== askS || g.kidney === need || g.note === need || (g.results > 0) === need) fail('การรอยืนยันน้ำหนักหรือ SCr', { p: c.p, g });
+  if (askW && g.wait[0]) { await ev(`__t.click('#weightOk')`); stat.confirm++; }
+  if (askS && g.wait[1]) { await ev(`__t.click('#scrOk')`); stat.confirmScr++; }
   await ev(`__t.pick('[data-card="${card}"] [data-f="drug"]', '${c.item.drug}')`);
   if (c.item.drug !== 'ceftriaxone') c.item.liver = false; // ช่องตับมีเฉพาะการ์ด ceftriaxone
   if (c.item.liver) await ev(`__t.click('[data-card="${card}"] [data-f="liver"]')`);
@@ -212,7 +214,7 @@ for (let i = 0; i < N; i++) {
   checked++;
   stat.note += got.note ? 1 : 0; stat.rec += got.rec ? 1 : 0; stat.nodata += got.nodata ? 1 : 0;
   stat.choice += got.choices.length ? 1 : 0; stat.alt += Object.keys(c.item.sel).length ? 1 : 0; stat.edit += c.item.edit ? 1 : 0;
-  stat.dial[c.p.dial] = (stat.dial[c.p.dial] || 0) + 1;
+  stat.dial[c.p.dial] = (stat.dial[c.p.dial] || 0) + 1; stat.drug[c.item.drug] = (stat.drug[c.item.drug] || 0) + 1;
   const P2 = Object.assign({}, p, { assessDate: got.assess, scrDate: got.scrDate });
   const wantNote = E.buildNote(P2, k, [{ item: c.item, res }]);
   if (k.dial === 'none' && got.crclShown !== k.crcl.toFixed(1)) fail('CrCl บนจอ', { case: c, got: got.crclShown, want: k.crcl });
@@ -228,7 +230,7 @@ for (let i = 0; i < N; i++) {
   if (JSON.stringify(got.choices) !== JSON.stringify(wantChoices)) fail('ตัวเลือก', { case: c, got: got.choices, want: wantChoices });
 }
 console.log(`กดหน้าเว็บ ${checked} โจทย์ ไม่ตรง ${bad}`);
-console.log(`อ่านได้จริง: note ${stat.note} ขนาดที่แนะนำ ${stat.rec} ยังไม่รองรับ ${stat.nodata} มีตัวเลือก ${stat.choice} กดตัวเลือกที่ไม่แนะนำ ${stat.alt} แก้ขนาด ${stat.edit} กดยืนยันน้ำหนัก ${stat.confirm} การฟอก ${JSON.stringify(stat.dial)}`);
+console.log(`อ่านได้จริง: note ${stat.note} ขนาดที่แนะนำ ${stat.rec} ยังไม่รองรับ ${stat.nodata} มีตัวเลือก ${stat.choice} กดตัวเลือกที่ไม่แนะนำ ${stat.alt} แก้ขนาด ${stat.edit} กดยืนยันน้ำหนัก ${stat.confirm} กดยืนยัน SCr ${stat.confirmScr} การฟอก ${JSON.stringify(stat.dial)} ยา ${JSON.stringify(stat.drug)}`);
 if (stat.note < checked || stat.rec + stat.nodata < checked) { bad++; console.log('มีโจทย์ที่อ่านผลบนจอไม่ได้ ถือว่าล้ม'); }
 
 // ปุ่มล้างข้อมูล: กดครั้งแรกยังไม่ล้าง กดซ้ำทันที (ดับเบิลคลิก) ยังไม่ล้าง กดครั้งที่สองหลังครึ่งวินาทีล้างทั้งหมด ปล่อยไว้ 4 วินาทีปุ่มกลับเป็นเหมือนเดิม
@@ -259,7 +261,7 @@ if (stat.note < checked || stat.rec + stat.nodata < checked) { bad++; console.lo
   const wok = (cond, msg, got) => { n++; if (!cond) { nBad++; fail(`ยืนยันน้ำหนัก: ${msg}`, got); } };
   const wst = () => ev(`(() => {
     const el = s => document.querySelector(s), seen = s => !!el(s) && !el(s).closest('[hidden]'), txt = s => seen(s) ? el(s).textContent.replace(/\\s+/g, ' ').trim() : '';
-    return { box: !seen('#weightMsg') ? 'ไม่มี' : seen('#weightOk') ? 'รอ' : 'ยืนยันแล้ว', text: txt('#weightMsg'), btn: txt('#weightOk'), stop: txt('#pMsg'),
+    return { box: !seen('#confirmMsg') ? 'ไม่มี' : seen('#weightOk') ? 'รอ' : 'ยืนยันแล้ว', text: txt('#confirmMsg'), btn: txt('#weightOk'), stop: txt('#pMsg'),
       kidney: seen('#kCard'), crcl: txt('.kbig b'), note: seen('#noteCard') ? el('#note').textContent : '', results: document.querySelectorAll('[data-result] *').length,
       stat: logPend.rows ? logPend.rows.length : 0, state: JSON.stringify(STATE), open: document.querySelectorAll('details[open]').length };
   })()`);
@@ -321,12 +323,125 @@ if (stat.note < checked || stat.rec + stat.nodata < checked) { bad++; console.lo
     await realType('#weight', '150.04');
     for (const when of ['รอ', 'ยืนยันแล้ว']) {
       if (when === 'ยืนยันแล้ว') await realClick('#weightOk');
-      const r = await ev(`(() => { const b = document.querySelector('#weightOk'), els = [...document.querySelectorAll('#weightMsg *')]; return { h: b ? b.getBoundingClientRect().height : null, font: Math.min(...els.map(e => parseFloat(getComputedStyle(e).fontSize))), red: getComputedStyle(document.querySelector('#weightMsg .lab')).backgroundColor === 'rgb(220, 38, 38)', cut: ${CUT}('#weightMsg'), over: ${OVERFLOW} }; })()`);
+      const r = await ev(`(() => { const b = document.querySelector('#weightOk'), els = [...document.querySelectorAll('#confirmMsg *')]; return { h: b ? b.getBoundingClientRect().height : null, font: Math.min(...els.map(e => parseFloat(getComputedStyle(e).fontSize))), red: getComputedStyle(document.querySelector('#confirmMsg .lab')).backgroundColor === 'rgb(220, 38, 38)', cut: ${CUT}('#confirmMsg'), over: ${OVERFLOW} }; })()`);
       wok((when === 'รอ' ? r.h >= 44 : r.h === null) && r.red === (when === 'รอ') && r.font >= 13 && !r.cut.length && !r.over.length, `หน้าตาตอน${when} จอ ${width}`, r);
       if ([390, 1280].includes(width)) await shot(`weight-${when === 'รอ' ? 'wait' : 'ok'}-${width}.png`, width);
     }
   }
   console.log(`ยืนยันน้ำหนัก ${n} ข้อ ไม่ผ่าน ${nBad}`);
+}
+
+// ยืนยัน SCr ที่พบไม่บ่อย และกรณีที่ต้องยืนยันทั้งน้ำหนักและ SCr (พี่สั่ง 2027-01-02)
+{
+  let n = 0, nBad = 0;
+  const sok = (cond, msg, got) => { n++; if (!cond) { nBad++; fail(`ยืนยัน SCr: ${msg}`, got); } };
+  const sst = () => ev(`(() => {
+    const el = s => document.querySelector(s), seen = s => !!el(s) && !el(s).closest('[hidden]'), txt = s => seen(s) ? el(s).textContent.replace(/\\s+/g, ' ').trim() : '';
+    return { wait: [seen('#weightOk') && 'น้ำหนัก', seen('#scrOk') && 'SCr'].filter(Boolean).join('+'), box: seen('#confirmMsg'), head: txt('#confirmMsg .lab'), text: txt('#confirmMsg'), btn: txt('#scrOk'), stop: txt('#pMsg'),
+      off: [...document.querySelectorAll('#confirmMsg button:disabled')].map(b => b.textContent.trim()), kidney: seen('#kCard'), crcl: txt('.kbig b'), note: seen('#noteCard') ? el('#note').textContent : '',
+      results: document.querySelectorAll('[data-result] *').length, stat: logPend.rows ? logPend.rows.length : 0, state: JSON.stringify(STATE), open: document.querySelectorAll('details[open]').length };
+  })()`);
+  const crcl = (scr, w = 65) => E.kidney({ sex: 'M', age: 70, height: 165, scr, dial: 'none', weight: w }).crcl.toFixed(1);
+  const quiet = s => !s.stop && !s.kidney && !s.note && !s.results && !s.stat;
+  const shown = (s, scr, w = 65) => !s.wait && s.crcl === crcl(scr, w) && s.note.includes(`SCr ${scr.toFixed(2)} mg/dL`) && s.results > 0 && s.stat > 0;
+  const fresh = async (width = 390, weight = '65') => {
+    await load(width);
+    await ev("document.getElementById('ck-loader')?.remove()");
+    await ev(`__t.click('button[data-sex="M"]'); __t.type('#age', '70'); __t.type('#height', '165'); __t.type('#weight', '${weight}'); true`);
+  };
+  let s;
+  // ขอบทุกด้าน และ 08 ที่ตกจุดทศนิยม
+  await fresh();
+  for (const [v, kind] of [['0.19', 'หยุด'], ['0.2', 'รอ'], ['0.39', 'รอ'], ['0.4', 'ผ่าน'], ['0.8', 'ผ่าน'], ['1.5', 'ผ่าน'], ['8', 'ผ่าน'], ['9.99', 'ผ่าน'], ['10', 'รอ'], ['15', 'รอ'], ['20', 'รอ'], ['20.01', 'หยุด'], ['08', 'ศูนย์นำ'], ['010', 'ศูนย์นำ']]) {
+    await realType('#scr', v); s = await sst(); const num = Number(v);
+    sok(kind === 'รอ' ? s.wait === 'SCr' && quiet(s) && s.head === 'ยืนยัน SCr ก่อน' && s.text.includes(`SCr ${num} mg/dL อยู่นอกช่วง`) && s.text.includes('(0.4 ถึงน้อยกว่า 10 mg/dL)') && s.btn.includes(`SCr ${num} mg/dL`)
+      : kind === 'ศูนย์นำ' ? s.wait === 'SCr' && quiet(s) && s.text.includes(`พิมพ์ว่า ${v}`) && s.text.includes(`อ่านเป็น ${num} mg/dL`) && s.text.includes(`0.${v.slice(1)}`) && s.btn.includes(`SCr ${num} mg/dL`)
+        : kind === 'ผ่าน' ? !s.box && shown(s, num) : !s.box && s.stop.includes('0.2 ถึง 20 mg/dL') && !s.kidney && !s.note && !s.stat, `SCr ${v} ควร${kind}`, s);
+  }
+  // กดครั้งเดียวขึ้นผล แก้ช่องอื่นไม่ถามซ้ำ แก้ SCr ถามใหม่แม้กลับมาเลขเดิม
+  await realType('#scr', '1.5'); await realType('#scr', '15'); await realClick('#scrOk'); s = await sst(); const single = s;
+  sok(shown(s, 15) && s.box && s.head === 'ข้อควรระวัง' && s.text.includes('ยืนยันแล้วว่าถูกต้อง'), 'กดครั้งเดียวต้องขึ้นผล', s);
+  await realType('#age', '71'); s = await sst(); sok(!s.wait && s.kidney, 'แก้อายุแล้วไม่ถามซ้ำ', s); await realType('#age', '70');
+  await realType('#scr', '16'); s = await sst(); sok(s.wait === 'SCr' && quiet(s), 'เปลี่ยนเป็น 16 ต้องถามใหม่', s);
+  await realType('#scr', '15'); s = await sst(); sok(s.wait === 'SCr' && quiet(s), 'กลับมา 15 ต้องถามใหม่', s);
+  // 08 ที่ยืนยันแล้ว แก้เป็น 0.8 กล่องหาย
+  await realType('#scr', '08'); await realClick('#scrOk'); s = await sst(); sok(shown(s, 8) && s.box, '08 ยืนยันว่า 8 จริง', s);
+  await realType('#scr', '0.8'); s = await sst(); sok(!s.box && shown(s, 0.8), 'แก้ 08 เป็น 0.8', s);
+  // ฟอกไตไม่ใช้ SCr จึงไม่ถาม กลับมาไม่ฟอกแล้วถาม
+  for (const dial of ['HD', 'CAPD', 'APD']) {
+    await fresh(); await realType('#scr', '15'); await ev(`__t.click('button[data-dial="${dial}"]')`); s = await sst(); sok(!s.box && s.note && s.results > 0, `${dial} ไม่ถาม SCr`, s);
+    await ev(`__t.click('button[data-dial="none"]')`); s = await sst(); sok(s.wait === 'SCr' && quiet(s), `${dial} กลับเป็นไม่ฟอก ต้องถาม`, s);
+  }
+  // ดับเบิลคลิก แป้นพิมพ์ ตัวอย่าง ล้างข้อมูล
+  await fresh(); await realType('#scr', '15'); await realClick('#scrOk', 2); s = await sst(); sok(shown(s, 15) && s.state === single.state && s.open === single.open, 'ดับเบิลคลิก', s);
+  await fresh(); await realType('#scr', '15'); let tabs = 0; while (tabs < 20 && await ev('document.activeElement.id') !== 'scrOk') { await realKey('Tab'); tabs++; }
+  await realKey('Enter'); s = await sst(); sok(tabs < 20 && shown(s, 15), 'กด Tab ไปที่ปุ่มแล้วกด Enter', { tabs, ...s });
+  await realClick('#example'); s = await sst(); sok(!s.box && s.note.includes('SCr 2.10'), 'ลองตัวอย่างหลังยืนยัน', s);
+  await realType('#scr', '15'); await realClick('#scrOk'); await realClick('#clear'); await sleep(600); await realClick('#clear'); s = await sst(); sok(!s.box && !s.kidney && !s.stop, 'ล้างข้อมูลแล้วกล่องหาย', s);
+  await ev(`__t.click('button[data-sex="M"]'); __t.type('#age', '70'); __t.type('#height', '165'); __t.type('#weight', '65'); true`);
+  await realType('#scr', '15'); s = await sst(); sok(s.wait === 'SCr' && quiet(s), 'คนถัดไปหลังล้างข้อมูล ต้องถามใหม่', s);
+  // ทั้งสองค่า: ยืนยันค่าแรกแล้วยังรอค่าที่สอง ปุ่มแรกอยู่ที่เดิมกดไม่ได้ ดับเบิลคลิกไม่พลอยยืนยันค่าที่สอง
+  for (const [first, second, left] of [['#weightOk', '#scrOk', 'SCr'], ['#scrOk', '#weightOk', 'น้ำหนัก']]) for (const times of [1, 2]) {
+    await fresh(390, '165'); await realType('#scr', '15'); s = await sst();
+    sok(s.wait === 'น้ำหนัก+SCr' && quiet(s) && s.head === 'ยืนยันน้ำหนักและ SCr ก่อน' && s.text.includes('165 kg อยู่นอกช่วง') && s.text.includes('15 mg/dL อยู่นอกช่วง'), 'สองค่า ต้องถามทั้งคู่', s);
+    const y = () => ev(`[...document.querySelectorAll('#confirmMsg button')].map(b => Math.round(b.getBoundingClientRect().top + scrollY))`), y0 = await y();
+    await realClick(first, times); s = await sst(); const y1 = await y();
+    sok(s.wait === left && quiet(s) && s.off.length === 1 && s.off[0].startsWith('ยืนยันแล้วว่า') && JSON.stringify(y0) === JSON.stringify(y1), `สองค่า กด ${first} ${times} ครั้ง ยังรอ${left}`, { s, y0, y1 });
+    await realClick(second); s = await sst(); sok(shown(s, 15, 165) && s.head === 'ข้อควรระวัง' && (s.text.match(/ยืนยันแล้วว่าถูกต้อง/g) || []).length === 2, `สองค่า กด ${second} ตาม ขึ้นผล`, s);
+  }
+  // แก้ค่าหนึ่ง อีกค่าที่ยืนยันแล้วไม่ถามซ้ำ
+  await realType('#scr', '1.5'); s = await sst(); sok(shown(s, 1.5, 165) && s.box && !s.text.includes('SCr'), 'แก้ SCr เป็นปกติ น้ำหนักที่ยืนยันแล้วไม่ถามซ้ำ', s);
+  // สถิติ: ระหว่างรอไม่ส่ง ยืนยันแล้วส่งครั้งเดียวด้วยค่าที่ยืนยัน
+  await fresh(); await ev(SPY); await realType('#scr', '1.5'); await realType('#scr', '15'); await sleep(1400);
+  const before = await ev('__sent'); await realClick('#scrOk'); await sleep(1400); const after = await ev('__sent');
+  sok(before.length === 0 && JSON.stringify(after) === JSON.stringify([['renal', 'คำนวณ', Number(crcl(15))]]), 'สถิติ', { before, after });
+  // หน้าตา ทุกแบบ ทุกความกว้าง
+  for (const width of [300, 320, 390, 1280]) for (const [name, w, v, btns] of [['scr', '65', '19.99', ['#scrOk']], ['scr08', '65', '08', ['#scrOk']], ['both', '150.04', '19.99', ['#weightOk', '#scrOk']]]) {
+    await fresh(width, w); await realType('#scr', v);
+    for (let i = 0; i <= btns.length; i++) {
+      const wait = i < btns.length;
+      const r = await ev(`(() => { const b = [...document.querySelectorAll('#confirmMsg button')], els = [...document.querySelectorAll('#confirmMsg *')]; return { h: b.map(x => Math.round(x.getBoundingClientRect().height)), font: Math.min(...els.map(e => parseFloat(getComputedStyle(e).fontSize))), red: getComputedStyle(document.querySelector('#confirmMsg .lab')).backgroundColor === 'rgb(220, 38, 38)', cut: ${CUT}('#confirmMsg'), over: ${OVERFLOW} }; })()`);
+      sok((wait ? r.h.length === btns.length && r.h.every(h => h >= 44) : !r.h.length) && r.red === wait && r.font >= 13 && !r.cut.length && !r.over.length, `หน้าตา ${name} ขั้น ${i} จอ ${width}`, r);
+      if ([390, 1280].includes(width)) await shot(`${name}-${i}-${width}.png`, width);
+      if (wait) await realClick(btns[i]);
+    }
+  }
+  console.log(`ยืนยัน SCr ${n} ข้อ ไม่ผ่าน ${nBad}`);
+}
+
+// ยา 2 ตัวที่เพิ่ม 2027-01-02: หน่วยบนช่องกรอก ค่าที่ลดมาแล้ว กรอกผิดหน่วย และเมนูยาครบ
+{
+  let n = 0, nBad = 0;
+  const dok = (cond, msg, got) => { n++; if (!cond) { nBad++; fail(`ยาใหม่: ${msg}`, got); } };
+  const open = async (drug, width = 390) => {
+    await load(width); await ev("document.getElementById('ck-loader')?.remove()");
+    await ev(`__t.click('button[data-sex="M"]'); __t.type('#age', '72'); __t.type('#height', '160'); __t.type('#weight', '55'); __t.type('#scr', '2.1'); __t.pick('[data-f="drug"]', '${drug}'); true`);
+  };
+  const look = () => ev(`(() => { const c = document.querySelector('[data-card]'), q = s => c.querySelector(s), T = e => e ? e.textContent.replace(/\\s+/g, ' ').trim() : ''; return {
+    od: T(q('label[for^="od"]')), val: q('[data-f="od"]').value, std: [...c.querySelectorAll('button[data-std]')].map(b => T(b) + (b.getAttribute('aria-pressed') === 'true' ? ' *' : '')), ud: !!q('[data-f="ud"]'),
+    verdict: T(q('.verdict')), rec: T(q('.rmain')), basis: T(q('.basis')), edit: T(q('label[for^="ed"]')), empty: T(q('.empty')), note: document.querySelector('#noteCard').hidden ? '' : document.querySelector('#note').textContent,
+    menu: [...q('[data-f="drug"]').options].map(o => o.textContent) }; })()`);
+  await open('piptazo'); let d = await look();
+  dok(d.menu.length === 9 && d.menu.includes('Meropenem IV') && d.menu.includes('Piperacillin-tazobactam IV'), 'เมนูยามีครบ 9 รายการ', d.menu);
+  dok(d.od === 'แพทย์สั่ง (g ต่อครั้ง)' && d.val === '4.5' && !d.ud && JSON.stringify(d.std) === JSON.stringify(['4.5 g q 8 hr *', '4.5 g q 6 hr ปอดอักเสบใน รพ.', '3.375 g q 6 hr']), 'Piperacillin-tazobactam ช่องกรอกเป็น g', d);
+  dok(d.rec === '4.5 g IV q 8 hr' && d.basis.includes('หยด 30 นาที') && d.edit === 'ขนาด (g)', 'Piperacillin-tazobactam CrCl 25.6 คงเดิมตาม SmPC', d);
+  await ev(`__t.click('button[data-std="1"]')`); d = await look(); dok(d.rec === '3.375 g IV q 6 hr' && d.note.includes('แนะนำ Piperacillin-tazobactam 3.375 g IV q 6 hr (ช่วง CrCl 20-40 mL/min)'), 'กดขนาดปกติ 4.5 g ทุก 6 ชม.', d);
+  await realType('[data-f="od"]', '4500'); d = await look(); dok(d.empty.includes('กรัม') && !d.rec && !d.note, 'กรอก 4500 ให้ตรวจหน่วย', d);
+  for (const [drug, v, hint] of [['meropenem', '1', 'เป็น mg เช่น 1000'], ['ceftazidime', '2', 'เป็น mg เช่น 1000'], ['acyclovir', '10', 'ไม่ใช่ mg/kg']]) {
+    await open(drug); await realType('[data-f="od"]', v); d = await look(); dok(d.empty.includes(hint) && !d.verdict && !d.rec && !d.note, `${drug} กรอก ${v} ให้ตรวจหน่วย`, d);
+    await realType('[data-f="od"]', drug === 'acyclovir' ? '500' : '1000'); d = await look(); dok(!d.empty && d.verdict && d.rec && d.note, `${drug} แก้เป็น mg แล้วขึ้นผล`, d);
+  }
+  await open('meropenem'); await realType('[data-f="od"]', '500'); await ev(`__t.pick('[data-f="oq"]', '12')`); d = await look();
+  dok(d.od === 'แพทย์สั่ง (mg ต่อครั้ง)' && d.verdict.startsWith('ยังไม่รองรับ') && d.verdict.includes('กดเลือกขนาดปกติ') && !d.rec, 'Meropenem ขนาดที่ลดมาแล้ว บอกให้เลือกขนาดปกติ', d);
+  await ev(`__t.click('button[data-std="0"]')`); await ev(`__t.radio(Number(document.querySelector('[data-card]').dataset.card), 'row', 'lower')`); d = await look();
+  dok(d.rec === '500 mg IV q 12 hr' && d.verdict.startsWith('ขนาดเหมาะกับการทำงานของไตแล้ว'), 'กดขนาดปกติ 1,000 mg แล้วเลือกแถว 10-25 ตรงกับคำสั่ง', d);
+  for (const width of [300, 320, 390, 1280]) for (const drug of ['meropenem', 'piptazo']) for (const dial of ['none', 'HD', 'CAPD']) {
+    await open(drug, width); await ev(`__t.click('button[data-dial="${dial}"]')`); if (drug === 'piptazo') await ev(`__t.click('button[data-std="1"]')`);
+    const r = await ev(OVERFLOW); dok(!r.length, `${drug} ${dial} จอ ${width} ล้น`, r);
+    const cut = await ev(`[...document.querySelectorAll('.rmain .nb, .cell .nb')].filter(e => e.getClientRects().length > 1).map(e => e.textContent)`); dok(!cut.length, `${drug} ${dial} จอ ${width} เลขกับหน่วยหักบรรทัด`, cut);
+    if ([390, 1280].includes(width)) await shot(`${drug}-${dial}-${width}.png`, width);
+  }
+  console.log(`ยาใหม่ 2 ตัว ${n} ข้อ ไม่ผ่าน ${nBad}`);
 }
 
 // ล้นจอ: ทุกความกว้าง ทั้งตัวอย่างไม่ฟอก และ HD ที่มีตัวเลือก

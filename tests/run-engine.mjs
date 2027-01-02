@@ -13,7 +13,7 @@ export function loadEngine() {
     return html.slice(i, j);
   };
   return new Function(`${block('// DATA-START', '// DATA-END')}\n${block('// CALC-START', '// CALC-END')}
-return { kidney, weightUnusual, classify, drugRec, compare, statusText, regText, buildNote, doseStr, thDate, r1, roundTo, ibw,
+return { kidney, weightUnusual, scrUnusual, classify, drugRec, compare, statusText, regText, buildNote, doseStr, thDate, r1, roundTo, ibw,
   DRUGS, ROWS, INTERVALS, FIVE_DAILY, intervalsOf, qTxt, CEFTAZIDIME_TABLE, ACYCLOVIR_TABLE, ACYCLOVIR_PO_TABLE, EDIT_MARK };`)();
 }
 
@@ -26,7 +26,7 @@ export function summarize(res) {
   const r = res.reg;
   return {
     ok: true, nodata: res.nodata,
-    dose: r ? r.dose : null, q: r ? r.q : null, load: r ? r.load : null, hd: r ? r.hd : null,
+    dose: r ? r.dose : null, q: r ? r.q : null, load: r ? r.load : null, hd: r ? r.hd : null, add: r ? r.add : null,
     status: res.status, choices: res.choices.map(c => [c.key, c.value, c.opts.map(o => o.v)]),
     flags: res.flags.map(f => f.color), cautions: res.cautions.length,
   };

@@ -103,16 +103,16 @@
     <div class="feature"><b>ผู้ป่วยฟอกไต</b><br>ฟอกเลือด (HD) และล้างไตทางช่องท้อง (CAPD, APD) จอไม่คิด CrCl ใช้ขนาดสำหรับการฟอกไตของยาแต่ละตัว</div>
   </div>
   <h2>ยาที่มีในรอบนี้</h2>
-  <p>Ceftriaxone IV, Cefazolin IV, Ceftazidime IV, Acyclovir ทั้ง IV และชนิดกิน และ Amoxicillin-clavulanate ทั้ง IV และชนิดกิน ใส่ได้หลายตัวในผู้ป่วยคนเดียว</p>
+  <p>Ceftriaxone IV, Cefazolin IV, Ceftazidime IV, Meropenem IV, Piperacillin-tazobactam IV, Acyclovir ทั้ง IV และชนิดกิน และ Amoxicillin-clavulanate ทั้ง IV และชนิดกิน ใส่ได้หลายตัวในผู้ป่วยคนเดียว</p>
   <h2>หลักของเครื่องมือ</h2>
   <ul>
     <li><b>ช่วยไกด์ ไม่ตัดสินแทน</b> จอเสนอขนาดตามแหล่งอ้างอิงก่อนเสมอ เภสัชแก้ขนาดที่จะใส่ใน note เองได้</li>
     <li><b>เตือนแต่ไม่ห้าม</b> ขนาดที่สูงหรือต่ำกว่าที่แนะนำขึ้นแถบสี แต่ทำต่อได้</li>
-    <li><b>ใช้แหล่งตามลำดับ</b> ฉลากยา (DailyMed สหรัฐ, SmPC อังกฤษ) ก่อน แล้วแนวทางวิชาชีพ (IDSA 2009) แล้วตารางของโรงพยาบาลมหาวิทยาลัย (Hamilton 2016, Stanford 2026) ค่าที่มีแหล่งเดียวเขียนกำกับว่า มีแหล่งเดียว</li>
+    <li><b>ใช้แหล่งตามลำดับ</b> ฉลากยา (DailyMed สหรัฐ, SmPC อังกฤษ) ก่อน แล้วแนวทางวิชาชีพ (IDSA 2009) แล้วตารางของโรงพยาบาลมหาวิทยาลัย (Hamilton 2016, Stanford 2026, Nebraska 2026) ค่าที่มีแหล่งเดียวเขียนกำกับว่า มีแหล่งเดียว</li>
     <li><b>แหล่งขัดกันหรือค่าตกขอบ จอให้เลือก</b> แสดงทุกทาง ติดป้าย แนะนำ ไว้ทางเดียว</li>
   </ul>
   <h2>ยังไม่รองรับ</h2>
-  <p>ผู้ป่วยอายุต่ำกว่า 18 ปี (จอไม่แสดงขนาดยา), CRRT, ยาที่ใส่ในน้ำยาล้างไตทางช่องท้อง (IP), Amoxicillin-clavulanate IV ในผู้ป่วยล้างไตทางช่องท้อง, Acyclovir ชนิดกินขนาดที่ไม่มีในตารางฉลาก และยาตัวอื่นนอกจากนี้ กรณีเหล่านี้ใช้แหล่งของโรงพยาบาลกับดุลยพินิจของเภสัชกรและแพทย์</p>
+  <p>ผู้ป่วยอายุต่ำกว่า 18 ปี (จอไม่แสดงขนาดยา), CRRT, ยาที่ใส่ในน้ำยาล้างไตทางช่องท้อง (IP), Amoxicillin-clavulanate IV ในผู้ป่วยล้างไตทางช่องท้อง, Piperacillin-tazobactam แบบหยดนาน 4 ชม., ขนาดปกติของ Acyclovir ชนิดกิน Meropenem และ Piperacillin-tazobactam ที่ไม่มีในปุ่มให้เลือก และยาตัวอื่นนอกจากนี้ กรณีเหล่านี้ใช้แหล่งของโรงพยาบาลกับดุลยพินิจของเภสัชกรและแพทย์</p>
   <div class="warn"><b>ห้ามกรอกชื่อหรือ HN ผู้ป่วย</b> เว็บนับจำนวนการเข้าใช้และเก็บค่าที่ใช้คำนวณแบบไม่ระบุตัวตน (ไม่เก็บอายุ น้ำหนัก ส่วนสูง SCr) เพื่อปรับปรุงเครื่องมือ</div>
 </section>
 
@@ -121,7 +121,8 @@
   <h2>ใช้งานใน 5 ขั้น</h2>
   <div class="row"><img src="img/s01-patient.png" alt="ช่องกรอกข้อมูลผู้ป่วย">
     <div><h3><span class="n">1</span>กรอกข้อมูลผู้ป่วย</h3>
-      <p>เลือกเพศ กรอกอายุ ส่วนสูง น้ำหนัก และ SCr จอรับอายุจำนวนเต็ม 18 ถึง 110 ปี น้ำหนัก 20 ถึง 250 kg ส่วนสูง 120 ถึง 220 cm และ SCr 0.2 ถึง 20 mg/dL นอกช่วงนี้จอให้ตรวจตัวเลขก่อน ไม่คำนวณ น้ำหนักต่ำกว่า 30 หรือเกิน 150 kg จอขึ้นกล่องแดง ตรวจแล้วกด <b>ยืนยัน</b> ก่อน จึงเห็นค่าไตและขนาดยา</p>
+      <p>เลือกเพศ กรอกอายุ ส่วนสูง น้ำหนัก และ SCr จอรับอายุจำนวนเต็ม 18 ถึง 110 ปี น้ำหนัก 20 ถึง 250 kg ส่วนสูง 120 ถึง 220 cm และ SCr 0.2 ถึง 20 mg/dL นอกช่วงนี้จอให้ตรวจตัวเลขก่อน ไม่คำนวณ</p>
+      <p>ค่าที่พบไม่บ่อยจอขึ้นกล่องแดง ตรวจแล้วกด <b>ยืนยัน</b> ก่อน จึงเห็นค่าไตและขนาดยา ได้แก่ น้ำหนักต่ำกว่า 30 หรือเกิน 150 kg และ SCr ต่ำกว่า 0.4 หรือตั้งแต่ 10 mg/dL ขึ้นไป รวมถึงพิมพ์ 08 แทน 0.8</p>
       <p>เลือก <b>การฟอกไต</b> ถ้าเลือก ฟอกเลือด HD ช่องน้ำหนักเปลี่ยนเป็น <b>น้ำหนักหลังฟอก</b> และช่อง SCr หายไป</p>
       <p>กดเปิด <b>วันที่ และ SCr ยังไม่คงที่</b> เพื่อแก้วันที่ผล SCr กับวันที่ประเมิน (ตั้งเป็นวันนี้ไว้ให้) ถ้าติ๊ก SCr ยังไม่คงที่ จอขึ้นข้อควรระวังว่า CrCl จากสูตรอาจคลาดเคลื่อน</p>
       <p class="cap">กด <b>ลองตัวอย่าง</b> เพื่อดูผู้ป่วยชาย 72 ปี 55 kg 160 cm SCr 2.1 ที่ได้ Cefazolin กับ Acyclovir (ภาพในคู่มือมาจากตัวอย่างนี้)</p></div></div>
@@ -138,9 +139,10 @@
   <h2>ใช้งานใน 5 ขั้น (ต่อ)</h2>
   <div class="row"><img src="img/s03-drug-input.png" alt="การ์ดยา ช่องเลือกยาและขนาดที่แพทย์สั่ง">
     <div><h3><span class="n">3</span>เลือกยาและกรอกขนาดที่แพทย์สั่ง</h3>
-      <p>เลือกยา กรอกขนาดต่อครั้งและช่วงห่าง (q 4 ถึง q 48 hr) Amoxicillin-clavulanate กรอกเป็น mg ของ amoxicillin</p>
-      <p><b>ขนาดปกติ</b> คือขนาดที่ผู้ป่วยควรได้ถ้าไตปกติ จอใช้ค่านี้คิดขนาดที่ลดแล้ว และตั้งให้เท่ากับที่แพทย์สั่งไว้ก่อน ถ้าแพทย์สั่งขนาดที่ลดมาแล้ว กดเปิดแล้วเลือกปุ่มขนาดปกติหรือกรอกเอง</p>
-      <p>Acyclovir IV เลือกข้อบ่งใช้ 5 mg/kg (เริมผิวหนัง) หรือ 10 mg/kg (สมองอักเสบ งูสวัด) แล้วกรอกขนาดที่แพทย์สั่งเป็น mg Acyclovir กิน กดเลือกขนาดปกติตามฉลาก 1 ใน 3 แบบ (200 mg 5 ครั้งต่อวัน, 400 mg ทุก 12 ชม., 800 mg 5 ครั้งต่อวัน) ถ้าแพทย์สั่งขนาดที่ลดมาแล้ว เลือกขนาดก่อนลด ช่องความถี่มี 5 ครั้งต่อวัน</p>
+      <p>เลือกยา กรอกขนาดต่อครั้งและช่วงห่าง (q 4 ถึง q 48 hr) Amoxicillin-clavulanate กรอกเป็น mg ของ amoxicillin ส่วน Piperacillin-tazobactam กรอกเป็น <b>กรัม</b> ของยารวม (4.5 g คือ 4 g กับ 0.5 g) ยาอื่นกรอกเป็น <b>mg</b> (1 g พิมพ์ 1000) รวม Acyclovir IV ด้วย ไม่ใช่ mg/kg</p>
+      <p><b>ขนาดปกติ</b> คือขนาดที่ควรได้ถ้าไตปกติ จอใช้คิดขนาดที่ลดแล้ว และตั้งเท่าที่แพทย์สั่งไว้ก่อน ถ้าแพทย์สั่งขนาดที่ลดมาแล้ว กดเปิดแล้วเลือกหรือกรอกเอง</p>
+      <p>Acyclovir IV เลือกข้อบ่งใช้ 5 mg/kg (เริมผิวหนัง) หรือ 10 mg/kg (สมองอักเสบ งูสวัด)</p>
+      <p>Acyclovir กิน Meropenem และ Piperacillin-tazobactam เลือกขนาดปกติจากปุ่ม 1 ใน 3 แบบ ถ้าแพทย์สั่งขนาดที่ลดมาแล้ว เลือกขนาดก่อนลด</p>
       <p>Ceftazidime มีช่อง <b>ติดเชื้อรุนแรง</b> จอติ๊กให้เองเมื่อขนาดปกติรวม 6 g ต่อวันขึ้นไป (ขนาดในตารางไตเพิ่ม 50%) เอาออกได้ Ceftriaxone มีช่อง <b>ตับทำงานผิดปกติ</b></p>
       <p>กด <b>เพิ่มยา</b> ใต้การ์ดยาเพื่อใส่ยาตัวต่อไป กด <b>ลบยานี้</b> เพื่อเอาออก</p></div></div>
   <div class="row"><img src="img/s04-drug-result.png" alt="แถบผลและขนาดที่แนะนำ">
@@ -163,7 +165,7 @@
     <tr><td><span class="sw" style="background:#facc15;border-color:#ca8a04"></span>แถบเหลือง</td><td>ขนาดสูงกว่าที่แนะนำ หรือขนาดต่อวันเท่ากันแต่ช่วงห่างต่างจากที่แนะนำ</td></tr>
     <tr><td><span class="sw" style="background:#0369a1"></span>แถบฟ้า</td><td>ขนาดต่ำกว่าที่แนะนำ</td></tr>
     <tr><td><span class="sw" style="background:#f8bbd0;border-color:#1d2420"></span>แถบชมพู</td><td>ผู้ป่วยฟอกเลือดที่ขนาดให้ตามรอบฟอก จอเทียบเองไม่ได้ ให้เภสัชเทียบกับคำสั่งแพทย์</td></tr>
-    <tr><td><span class="sw" style="background:#fff7ed;border-color:#b45309"></span>ยังไม่รองรับ</td><td>ไม่มีข้อมูลจากแหล่งที่ใช้ จอไม่เสนอขนาด (Amoxicillin-clavulanate IV ในผู้ป่วยล้างไตทางช่องท้อง หรือ Acyclovir กินขนาดที่ไม่มีในตารางฉลาก)</td></tr>
+    <tr><td><span class="sw" style="background:#fff7ed;border-color:#b45309"></span>ยังไม่รองรับ</td><td>ไม่มีข้อมูลจากแหล่งที่ใช้ จอไม่เสนอขนาด (Amoxicillin-clavulanate IV ในผู้ป่วยล้างไตทางช่องท้อง หรือขนาดปกติของ Acyclovir กิน Meropenem Piperacillin-tazobactam ที่ไม่มีในปุ่มให้เลือก)</td></tr>
     <tr><td><span class="sw" style="background:#dc2626"></span>ป้ายแดง</td><td>เกินขนาดสูงสุดในฉลาก (Ceftriaxone เกิน 4 g ต่อวัน, Acyclovir เกิน 20 mg/kg ต่อครั้ง)</td></tr>
     <tr><td><span class="sw" style="background:#facc15;border-color:#ca8a04"></span>ป้ายเหลือง</td><td>Amoxicillin-clavulanate กิน 875 mg ในผู้ป่วย CrCl น้อยกว่า 30 หรือฟอกไต (ฉลากสหรัฐห้าม)</td></tr>
     <tr><td><span class="sw" style="background:#b45309"></span>ข้อควรระวัง</td><td>Ceftriaxone มากกว่า 2 g ต่อวันในผู้ป่วย CrCl 15 ลงไปหรือฟอกไต (ฉลากรับรองว่าไม่ต้องปรับถึง 2 g ต่อวัน และมีรายงานพิษต่อระบบประสาท)</td></tr>
@@ -185,6 +187,11 @@
     <tr><td>Acyclovir ในผู้ป่วย BMI 30 ขึ้นไป</td><td>คิดขนาดจาก AdjBW (Stanford 2026)</td><td>IBW (ฉลากสหรัฐ)</td></tr>
     <tr><td>Acyclovir ฉีดและกิน เมื่อ CrCl ต่อ 1.73 ตร.ม. กับ CrCl ตกคนละแถว</td><td>CrCl ต่อ 1.73 ตร.ม. (ฉลากสหรัฐ)</td><td>CrCl ไม่แปลง (Stanford 2026)</td></tr>
     <tr><td>Acyclovir ในผู้ป่วยฟอกเลือด</td><td>ครึ่งขนาด ทุก 24 ชม. และให้เพิ่ม 1 ครั้งหลังฟอก (ฉลากสหรัฐ)</td><td>วันที่ฟอกให้หลังฟอกเสร็จ (Stanford 2026)</td></tr>
+    <tr><td>Meropenem ขนาดปกติ 500 mg ในผู้ป่วยฟอกเลือด</td><td>250 mg ทุก 24 ชม. (SmPC อังกฤษ)</td><td>500 mg ทุก 24 ชม. (Stanford 2026)</td></tr>
+    <tr><td>Meropenem ขนาดปกติ 1,000 หรือ 2,000 mg ในผู้ป่วย CAPD APD</td><td>ครึ่งขนาด ทุก 24 ชม. (Nebraska 2026)</td><td>ขนาดปกติ ทุก 24 ชม. (Hamilton 2016)</td></tr>
+    <tr><td>Piperacillin-tazobactam ขนาดปกติ 4.5 g ทุก 8 ชม. เมื่อ CrCl 40 ลงไป</td><td>4.5 g ทุก 8 ชม. ถ้าน้อยกว่า 20 ทุก 12 ชม. (SmPC อังกฤษ)</td><td>2.25 g ทุก 6 ชม. ถ้าน้อยกว่า 20 ทุก 8 ชม. (ฉลากสหรัฐ)</td></tr>
+    <tr><td>Piperacillin-tazobactam ขนาดปกติ 4.5 g ทุก 6 ชม. เมื่อ CrCl 40 ลงไป</td><td>3.375 g ทุก 6 ชม. ถ้าน้อยกว่า 20 เป็น 2.25 g (ฉลากสหรัฐ)</td><td>4.5 g ทุก 8 ชม. ถ้าน้อยกว่า 20 ทุก 12 ชม. (SmPC อังกฤษ)</td></tr>
+    <tr><td>Piperacillin-tazobactam ขนาดปกติ 4.5 g ในผู้ป่วยฟอกเลือด</td><td>2.25 g และเพิ่ม 0.75 g หลังฟอก (ฉลากสหรัฐ)</td><td>4.5 g ทุก 12 ชม. และเพิ่ม 2.25 g หลังฟอก (SmPC อังกฤษ)</td></tr>
   </table>
   <h3>แก้ขนาดที่แนะนำใน note</h3>
   <p>กดเปิด <b>แก้ขนาดที่แนะนำใน note</b> ใต้ผลของยา แก้ขนาดและช่วงห่างได้ ช่องแนะนำจะเขียนว่า (เภสัชปรับเอง) และ note มีข้อความ (เภสัชปรับจากที่แนะนำ) ต่อท้าย กด <b>ใช้ค่าที่แนะนำ</b> เพื่อยกเลิก</p>
@@ -202,6 +209,7 @@
     <tr><td>น้ำหนักในสูตรตาม BMI ทศนิยม 1 ตำแหน่ง (น้อยกว่า 18.5 น้ำหนักจริง, 18.5 ถึงน้อยกว่า 25 IBW, 25 ขึ้นไป AdjBW)</td><td>Winter 2012 ตามที่ MDCalc ใช้</td></tr>
     <tr><td>IBW ชาย 50 หญิง 45.5 kg บวก 2.3 kg ต่อทุกนิ้วที่สูงเกิน 60 นิ้ว ไม่มีค่าต่ำสุด AdjBW เท่ากับ IBW บวก 0.4 คูณ (น้ำหนักจริง ลบ IBW)</td><td>MDCalc</td></tr>
     <tr><td>ไม่ปัด SCr ขึ้นในผู้สูงอายุหรือคนที่ SCr ต่ำ</td><td>Winter 2012</td></tr>
+    <tr><td>SCr ต่ำกว่า 0.4 หรือตั้งแต่ 10 mg/dL ขึ้นไป และน้ำหนักนอก 30 ถึง 150 kg ต้องกดยืนยันก่อนเห็นผล แก้ตัวเลขแล้วต้องยืนยันใหม่</td><td>กติกาของเครื่องมือ (กันพิมพ์ผิด)</td></tr>
     <tr><td>CrCl ต่อ 1.73 ตร.ม. ใช้กับ Acyclovir ทั้งฉีดและกินเท่านั้น พื้นที่ผิวกายสูตร Mosteller</td><td>ฉลาก Acyclovir สหรัฐ, Mosteller 1987</td></tr>
     <tr><td>Acyclovir นับว่าอ้วนเมื่อ BMI 30 ขึ้นไป</td><td>Stanford 2026</td></tr>
     <tr><td>ผู้ป่วยฟอกไตไม่คิด CrCl ผู้ป่วยฟอกเลือดคิดขนาดตามน้ำหนักจากน้ำหนักหลังฟอก APD ใช้ขนาดเดียวกับ CAPD</td><td>กติกาของเครื่องมือ</td></tr>
@@ -219,8 +227,10 @@
     <tr><td>Ceftriaxone IV</td><td>ไม่ต้องปรับถ้าไม่เกิน 2 g ต่อวัน ถ้าตับผิดปกติร่วมกับ CrCl 30 ลงไป แนะนำไม่เกิน 2 g ต่อวัน (ฉลากสหรัฐ)</td><td>ไม่ต้องให้เพิ่มหลังฟอก (ฉลากสหรัฐ)</td><td>ไม่ต้องให้เพิ่ม (ฉลากสหรัฐ)</td></tr>
     <tr><td>Cefazolin IV</td><td>4 ช่วง CrCl (ฉลากสหรัฐ, SmPC อังกฤษ)</td><td>IDSA 2009 หรือ Fogel 1998</td><td>1 g ทุก 12 ชม. (Hamilton 2016 มีแหล่งเดียว)</td></tr>
     <tr><td>Ceftazidime IV</td><td>ตารางไต 5 ช่วง (ฉลากสหรัฐ)</td><td>loading 1 g แล้ว 1 g หลังฟอก (ฉลากสหรัฐ)</td><td>loading 1 g แล้ว 500 mg ทุก 24 ชม. (ฉลากสหรัฐ)</td></tr>
+    <tr><td>Meropenem IV</td><td>ขนาดปกติ 1,000 mg, 500 mg (ผิวหนัง) หรือ 2,000 mg (เยื่อหุ้มสมองอักเสบ) ทุก 8 ชม. ปรับตาม 4 ช่วง CrCl (ฉลากสหรัฐ, SmPC อังกฤษ) ขนาด 2,000 mg มีเฉพาะ SmPC</td><td>ครึ่งขนาด ทุก 24 ชม. ให้หลังฟอก (SmPC อังกฤษ, Stanford 2026)</td><td>ทุก 24 ชม. (Nebraska 2026 หรือ Hamilton 2016)</td></tr>
+    <tr><td>Piperacillin-tazobactam IV</td><td>ขนาดปกติ 4.5 g ทุก 8 ชม., 4.5 g ทุก 6 ชม. (ปอดอักเสบใน รพ.) หรือ 3.375 g ทุก 6 ชม. ปรับตาม 3 ช่วง CrCl ใช้กับการหยด 30 นาที (ฉลากสหรัฐ หรือ SmPC อังกฤษ)</td><td>มีขนาดเพิ่มหลังฟอก (ฉลากสหรัฐ หรือ SmPC อังกฤษ)</td><td>2.25 g ทุก 12 หรือ 8 ชม. (ฉลากสหรัฐ)</td></tr>
     <tr><td>Acyclovir IV</td><td>4 ช่วง CrCl ต่อ 1.73 ตร.ม. (ฉลากสหรัฐ)</td><td>ครึ่งขนาด ทุก 24 ชม. (ฉลากสหรัฐ หรือ Stanford 2026)</td><td>ครึ่งขนาด ทุก 24 ชม. (ฉลากสหรัฐ)</td></tr>
-    <tr><td>Acyclovir กิน</td><td>ขนาดปกติ 3 แบบตามตาราง 3 ของฉลาก (ฉลากสหรัฐ)</td><td>แถว 0-10 และให้เพิ่ม 1 ครั้งหลังฟอก (ฉลากสหรัฐ)</td><td>แถว 0-10 ไม่ต้องให้เพิ่ม (ฉลากสหรัฐ)</td></tr>
+    <tr><td>Acyclovir กิน</td><td>ขนาดปกติ 3 แบบตามตาราง 3 ของฉลาก คือ 200 mg 5 ครั้งต่อวัน, 400 mg ทุก 12 ชม. และ 800 mg 5 ครั้งต่อวัน (ฉลากสหรัฐ)</td><td>แถว 0-10 และให้เพิ่ม 1 ครั้งหลังฟอก (ฉลากสหรัฐ)</td><td>แถว 0-10 ไม่ต้องให้เพิ่ม (ฉลากสหรัฐ)</td></tr>
     <tr><td>Amoxicillin-clavulanate IV</td><td>3 ช่วง CrCl (SmPC อังกฤษ)</td><td>SmPC อังกฤษ</td><td>ยังไม่รองรับ</td></tr>
     <tr><td>Amoxicillin-clavulanate กิน</td><td>3 ช่วง CrCl (SmPC อังกฤษ)</td><td>SmPC อังกฤษ</td><td>250/125 mg ทุก 12 ชม. (Hamilton 2016 มีแหล่งเดียว)</td></tr>
   </table>
@@ -230,19 +240,20 @@
   <div class="band"><span>References</span><span class="stamp">ทดลองใช้</span></div>
   <h2>อ้างอิง</h2>
   <ul class="refs">
-    <li>ฉลากยาจาก DailyMed (U.S. National Library of Medicine) Ceftriaxone (Hikma), Cefazolin (Hikma), Ceftazidime (Tazicef, Hospira), Acyclovir sodium (ProPharma), Acyclovir ชนิดกิน (Acyclovir Tablets USP, Zydus) และ Amoxicillin-clavulanate ชนิดกิน เข้าถึง 8 พฤศจิกายน 2569</li>
-    <li>เอกสารกำกับยาอังกฤษ (SmPC) จาก electronic medicines compendium (emc) Co-amoxiclav 1000/200 mg IV ฉบับ 23 กรกฎาคม 2026, Co-amoxiclav 500/125 mg ชนิดกิน ฉบับ 9 กันยายน 2026 และ Cefazolin 2 g ฉบับ 22 เมษายน 2026</li>
+    <li>ฉลากยาจาก DailyMed (U.S. National Library of Medicine) Ceftriaxone (Hikma), Cefazolin (Hikma), Ceftazidime (Tazicef, Hospira), Acyclovir sodium (ProPharma), Acyclovir ชนิดกิน (Acyclovir Tablets USP, Zydus) และ Amoxicillin-clavulanate ชนิดกิน เข้าถึง 8 พฤศจิกายน 2569 Meropenem (Hospira) และ Piperacillin-tazobactam (Fresenius Kabi) เข้าถึง 2 มกราคม 2570</li>
+    <li>เอกสารกำกับยาอังกฤษ (SmPC) จาก electronic medicines compendium (emc) Co-amoxiclav 1000/200 mg IV ฉบับ 23 กรกฎาคม 2026, Co-amoxiclav 500/125 mg ชนิดกิน ฉบับ 9 กันยายน 2026, Cefazolin 2 g ฉบับ 22 เมษายน 2026, Meronem 1 g (Pfizer) ฉบับ มีนาคม 2026 และ Piperacillin/Tazobactam 4 g/0.5 g (Wockhardt) ฉบับ 4 กรกฎาคม 2025</li>
     <li>Mermel LA และคณะ. Clinical practice guidelines for the diagnosis and management of intravascular catheter-related infection, 2009 update by the Infectious Diseases Society of America. Clin Infect Dis 2009;49(1):1-45.</li>
     <li>Fogel MA และคณะ. Cefazolin in chronic hemodialysis patients, a safe, effective alternative to vancomycin. Am J Kidney Dis 1998;32(3):401-9.</li>
     <li>Hamilton Health Sciences. Table for renal dosage adjustment (antimicrobials). Hamilton, Canada, 2016.</li>
     <li>Stanford Health Care. Antimicrobial Dosing Reference Guide. ABX Subcommittee อนุมัติ สิงหาคม 2026.</li>
+    <li>Nebraska Medicine. Renal Dosage Adjustment Guidelines for Antimicrobials. อนุมัติ เมษายน 2026.</li>
     <li>Cockcroft DW, Gault MH. Prediction of creatinine clearance from serum creatinine. Nephron 1976;16(1):31-41.</li>
     <li>Winter MA, Guhr KN, Berg GM. Impact of various body weights and serum creatinine concentrations on the bias and accuracy of the Cockcroft-Gault equation. Pharmacotherapy 2012;32(7):604-12.</li>
     <li>MDCalc. Creatinine Clearance (Cockcroft-Gault Equation). เข้าถึง 8 พฤศจิกายน 2569.</li>
     <li>Mosteller RD. Simplified calculation of body-surface area. N Engl J Med 1987;317(17):1098.</li>
   </ul>
   <div class="warn"><b>ทดลองใช้</b> ขนาดยาในเครื่องมือนี้ยังไม่ผ่านการตรวจของเภสัชกรผู้ตรวจ ใช้ช่วยคิดเท่านั้น ตรวจกับคำสั่งแพทย์และแหล่งอ้างอิงของโรงพยาบาลทุกครั้ง</div>
-  <p class="foot">Renal Dose Calculator เวอร์ชัน 0.1 รอบทดลอง พฤศจิกายน 2569 พัฒนาโดย DoseLogic<br>เครื่องมือนี้ช่วยเภสัชกรคิด ไม่ได้ตัดสินแทน</p>
+  <p class="foot">Renal Dose Calculator เวอร์ชัน 0.2 รอบทดลอง มกราคม 2570 พัฒนาโดย DoseLogic<br>เครื่องมือนี้ช่วยเภสัชกรคิด ไม่ได้ตัดสินแทน</p>
 </section>
 
 <a class="back" href="../">กลับไปเครื่องคำนวณ</a>

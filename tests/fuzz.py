@@ -22,9 +22,9 @@ N = int(sys.argv[1]) if len(sys.argv) > 1 else 40000
 SEED = int(sys.argv[2]) if len(sys.argv) > 2 else 20261108
 rnd = random.Random(SEED)
 INTERVALS = [4, 6, 8, 12, 24, 48]
-DRUGS = ["ceftriaxone", "cefazolin", "ceftazidime", "acyclovir", "acyclovir_po", "amoxclav_iv", "amoxclav_po"]
+DRUGS = ["ceftriaxone", "cefazolin", "ceftazidime", "meropenem", "piptazo", "acyclovir", "acyclovir_po", "amoxclav_iv", "amoxclav_po"]
 IV_PO = [4.8, 4, 6, 8, 12, 24, 48]  # acyclovir กินมี 5 ครั้งต่อวัน (4.8)
-SEL = {"row": ["upper", "lower", "x"], "ctype": ["norm", "raw", "x"], "wt": ["adj", "ibw", "x"], "path": ["idsa", "fogel", "label", "shc", "x"]}
+SEL = {"row": ["upper", "lower", "x"], "ctype": ["norm", "raw", "x"], "wt": ["adj", "ibw", "x"], "path": ["idsa", "fogel", "label", "shc", "uk", "us", "neb", "ham", "x"]}
 
 
 def r(lo, hi, step):
@@ -37,6 +37,10 @@ def dose_for(drug, usual):
         return rnd.choice([5, 10, 7.5, 15, 10, 5]) if usual else r(100, 1600, 50)
     if drug == "acyclovir_po":
         return rnd.choice([200, 400, 800, 800, 200, 600]) if usual else rnd.choice([200, 400, 800, 800, 1000])
+    if drug == "meropenem":
+        return rnd.choice([1000, 1000, 500, 2000, 500, 250]) if usual else rnd.choice([1000, 1000, 500, 500, 2000, 250, 1500])
+    if drug == "piptazo":
+        return rnd.choice([4.5, 4.5, 4.5, 3.375, 3.375, 2.25]) if usual else rnd.choice([4.5, 4.5, 3.375, 2.25, 2.25, 4, 9.99, 10, 45, 4500])
     if drug == "amoxclav_iv":
         return rnd.choice([1000, 1000, 500, 1200, 2000])
     if drug == "amoxclav_po":
@@ -68,10 +72,14 @@ def make_case():
             "edit": None}
     if rnd.random() < 0.2:
         item["usual"]["q"] = 8
+    if drug in ("meropenem", "piptazo") and rnd.random() < 0.85:  # ขนาดปกติของ 2 ตัวนี้ต้องตรงปุ่ม
+        item["usual"]["q"] = 8 if drug == "meropenem" else 6 if item["usual"]["d"] == 3.375 else rnd.choice([6, 8])
     if rnd.random() < 0.1:
-        item["edit"] = {"d": r(100, 2000, 50), "q": rnd.choice(IV_PO if drug == "acyclovir_po" else INTERVALS)}
+        item["edit"] = {"d": r(0.5, 4.5, 0.125) if drug == "piptazo" else r(100, 2000, 50), "q": rnd.choice(IV_PO if drug == "acyclovir_po" else INTERVALS)}
     if rnd.random() < 0.02:
         item["ordered"]["d"] = 0
+    if rnd.random() < 0.04:  # พิมพ์เลขแบบกรัมในช่อง mg และค่ารอบเส้น 50
+        item[rnd.choice(["ordered", "ordered", "usual"])]["d"] = rnd.choice([0.5, 1, 1, 2, 4.5, 10, 49.99, 50])
     return {"p": p, "item": item}
 
 

@@ -15,6 +15,10 @@ const f1 = x => Number(x.toFixed(1));
 // น้ำหนักที่ต้องกดยืนยันก่อนเห็นผล นอก 30 ถึง 150 kg ค่าพอดีขอบไม่ถาม (พี่สั่ง 2027-01-02)
 eq('น้ำหนักที่ต้องยืนยัน', [20, 29.9, 30, 65, 150, 150.04, 150.1, 250].map(w => E.weightUnusual(w)), [true, true, false, false, false, true, true, true]);
 
+// SCr ที่ต้องกดยืนยัน: น้อยกว่า 0.4, ตั้งแต่ 10, หรือขึ้นต้นด้วยศูนย์ไม่มีจุด (08 ที่ตกจุดทศนิยม) พี่สั่ง 2027-01-02
+eq('SCr ที่ต้องยืนยัน', ['0.2', '0.39', '0.4', '0.8', '0.80', '1.5', '8', '9.99', '00.8', '10', '20', '08', '010', ' 08 '].map(s => E.scrUnusual(Number(s), s)),
+  [true, true, false, false, false, false, false, false, false, true, true, true, true, true]);
+
 // 9.1 ค่าไต 6 คน
 const people = {
   A: [P('M', 72, 55, 160, 2.1), [56.9, 56.1, 21.5, 'IBW', 25.6, 24.7, 25.6, 25.2, 1.56, 28.3]],
@@ -118,6 +122,79 @@ for (const [w, a, b] of table96) {
   eq('9.9 แนะนำ', [res.reg.dose, res.reg.q, res.status, res.choices.length], [800, 8, 'high', 0]);
   const note = E.buildNote(P('M', 80, 60, 165, 2.6), k, [{ item, res }]).split('\n');
   eq('9.9 note บรรทัดยา', note.slice(-3), ['    - Acyclovir 800 mg oral 5 ครั้งต่อวัน ขนาดสูงกว่าที่แนะนำตามการทำงานของไต', '        - แนะนำ Acyclovir 800 mg oral q 8 hr (ช่วง CrCl 10-25)', '    - อ้างอิง ฉลากยา Acyclovir ชนิดกิน (DailyMed สหรัฐ)']);
+}
+
+// 9.10 9.11 Meropenem กับ Piperacillin-tazobactam (พี่สั่ง 2027-01-02) ค่าคาดหวังคัดจากตารางฉลากสหรัฐ SmPC อังกฤษ และสเปก 6.5.1 6.5.2
+{
+  const KK = (x, dial = 'none') => ({ ok: true, dial, crcl: dial === 'none' ? x : null, crclNorm: dial === 'none' ? x : null, w: 60, ibw: 60, adjbw: 60, obese: false, bmi: 22 });
+  const g = res => res.reg && [res.reg.dose, res.reg.q, res.reg.hd, res.reg.add];
+  const paths = res => res.choices.map(c => `${c.key}=${c.value}/${c.opts.map(o => o.v + (o.rec ? '*' : '')).join(',')}`);
+  const mero = (ud, k, sel = {}, od = ud, oq = 8) => E.drugRec(it('meropenem', ud, 8, od, oq, { sel }), k);
+  // ทุกแถว ทุกขนาดปกติ ที่ค่าขอบพอดี
+  for (const [x, a, b, c] of [
+    [50.1, [1000, 8], [500, 8], [2000, 8]], [50, [1000, 12], [500, 12], [2000, 12]], [26, [1000, 12], [500, 12], [2000, 12]],
+    [25, [500, 12], [250, 12], [1000, 12]], [10, [500, 12], [250, 12], [1000, 12]], [9.9, [500, 24], [250, 24], [1000, 24]], [0.5, [500, 24], [250, 24], [1000, 24]],
+  ]) for (const [ud, w] of [[1000, a], [500, b], [2000, c]]) {
+    const res = mero(ud, KK(x));
+    eq(`meropenem ${ud} q8 CrCl ${x}`, [g(res), res.choices.length, res.src], [[...w, null, null], 0, ud === 2000 ? ['UK', 'SHC'] : ['US', 'UK']]);
+  }
+  r = mero(1000, KK(25.5)); eq('meropenem 25.5 ตกช่องว่าง แนะนำแถวขนาดสูงกว่า', [paths(r), g(r)], [['row=upper/upper*,lower'], [1000, 12, null, null]]);
+  r = mero(1000, KK(25.5), { row: 'lower' }); eq('meropenem 25.5 เลือกแถวล่าง', g(r), [500, 12, null, null]);
+  const limited = res => res.info.some(x => x.includes('2 g มีจำกัด'));
+  eq('meropenem 2 g บอกว่าข้อมูลจำกัดเฉพาะตอนปรับ', [limited(mero(2000, KK(60))), limited(mero(2000, KK(30))), limited(mero(2000, KK(null, 'HD'))), limited(mero(1000, KK(30)))], [false, true, true, false]);
+  r = mero(1000, KK(null, 'HD')); eq('meropenem HD 1 g', [g(r), paths(r), r.src, r.status, E.regText('meropenem', r.reg)], [[500, 24, 'afterOnHD', null], [], ['UK', 'SHC'], 'review', 'Meropenem 500 mg IV q 24 hr วันที่ฟอกให้หลังฟอกเลือดเสร็จ']);
+  eq('meropenem HD 2 g', g(mero(2000, KK(null, 'HD'))), [1000, 24, 'afterOnHD', null]);
+  r = mero(500, KK(null, 'HD')); eq('meropenem HD 500 แนะนำครึ่งขนาด', [g(r), paths(r), r.src], [[250, 24, 'afterOnHD', null], ['path=uk/uk*,shc'], ['UK']]);
+  r = mero(500, KK(null, 'HD'), { path: 'shc' }); eq('meropenem HD 500 เลือก Stanford', [g(r), r.src], [[500, 24, 'afterOnHD', null], ['SHC']]);
+  for (const dial of ['CAPD', 'APD']) {
+    const noLabel = res => res.info.some(x => x.includes('ฉลากสหรัฐและอังกฤษไม่มีขนาด'));
+    r = mero(1000, KK(null, dial)); eq(`meropenem ${dial} 1 g`, [g(r), paths(r), r.src, noLabel(r)], [[500, 24, null, null], ['path=neb/neb*,ham'], ['NEB'], true]);
+    r = mero(1000, KK(null, dial), { path: 'ham' }); eq(`meropenem ${dial} 1 g เลือก Hamilton`, [g(r), r.src], [[1000, 24, null, null], ['HAM']]);
+    eq(`meropenem ${dial} 2 g`, [g(mero(2000, KK(null, dial))), g(mero(2000, KK(null, dial), { path: 'ham' }))], [[1000, 24, null, null], [2000, 24, null, null]]);
+    r = mero(500, KK(null, dial)); eq(`meropenem ${dial} 500 สองแหล่งตรงกัน`, [g(r), paths(r), r.src, noLabel(r)], [[500, 24, null, null], [], ['NEB', 'HAM'], true]);
+  }
+  r = E.drugRec(it('meropenem', 1000, 12, 1000, 12), KK(20)); eq('meropenem ขนาดที่ลดมาแล้ว ไม่ลดซ้ำ', [r.ok, r.nodata, r.reg, r.nodataWhy], [true, true, null, 'regimen']);
+  eq('meropenem เทียบคำสั่ง', [mero(1000, KK(30), {}, 1000, 12).status, mero(1000, KK(30)).status, mero(1000, KK(30), {}, 500, 12).status, mero(1000, KK(20), {}, 1000, 24).status], ['ok', 'high', 'low', 'split']);
+
+  // Piperacillin-tazobactam [ค่าไตหรือการฟอก, ขนาดปกติ, ช่วงห่าง, ทางแนะนำ [แหล่ง g ชม. เพิ่มหลังฟอก], ทางเลือก]
+  const pt = (ud, uq, k, sel = {}, od = ud, oq = uq) => E.drugRec(it('piptazo', ud, uq, od, oq, { sel }), k);
+  for (const [xs, ud, uq, rec, alt] of [
+    [[40, 30, 20], 4.5, 8, ['uk', 4.5, 8], ['us', 2.25, 6]], [[19.9, 5], 4.5, 8, ['uk', 4.5, 12], ['us', 2.25, 8]], [['HD'], 4.5, 8, ['us', 2.25, 12, 0.75], ['uk', 4.5, 12, 2.25]], [['CAPD', 'APD'], 4.5, 8, ['us', 2.25, 12]],
+    [[40, 30, 20], 4.5, 6, ['us', 3.375, 6], ['uk', 4.5, 8]], [[19.9, 5], 4.5, 6, ['us', 2.25, 6], ['uk', 4.5, 12]], [['HD'], 4.5, 6, ['us', 2.25, 8, 0.75], ['uk', 4.5, 12, 2.25]], [['CAPD', 'APD'], 4.5, 6, ['us', 2.25, 8]],
+    [[40, 30, 20], 3.375, 6, ['us', 2.25, 6]], [[19.9, 5], 3.375, 6, ['us', 2.25, 8]], [['HD'], 3.375, 6, ['us', 2.25, 12, 0.75]], [['CAPD', 'APD'], 3.375, 6, ['us', 2.25, 12]],
+  ]) for (const x of xs) {
+    const k = typeof x === 'number' ? KK(x) : KK(null, x), want = a => [a[1], a[2], a[3] ? 'extraAfter' : null, a[3] ?? null], SRC = { us: ['US'], uk: ['UK'] };
+    const a = pt(ud, uq, k), slow = res => res.info.some(t => t.includes('หยด 30 นาที'));
+    eq(`piptazo ${ud} q${uq} ${x} ทางแนะนำ`, [g(a), paths(a), a.src, slow(a)], [want(rec), alt ? [`path=${rec[0]}/${rec[0]}*,${alt[0]}`] : [], SRC[rec[0]], true]);
+    if (alt) { const b = pt(ud, uq, k, { path: alt[0] }); eq(`piptazo ${ud} q${uq} ${x} ทางเลือก`, [g(b), b.src], [want(alt), SRC[alt[0]]]); }
+  }
+  for (const [ud, uq, src] of [[4.5, 8, ['UK']], [4.5, 6, ['US', 'UK']], [3.375, 6, ['US']]]) { r = pt(ud, uq, KK(40.1)); eq(`piptazo ${ud} q${uq} CrCl 40.1 คงเดิม`, [g(r), r.status, r.choices.length, r.info.length, r.src], [[ud, uq, null, null], 'ok', 0, 0, src]); }
+  eq('piptazo ข้อความ HD', E.regText('piptazo', pt(4.5, 6, KK(null, 'HD')).reg), 'Piperacillin-tazobactam 2.25 g IV q 8 hr และให้เพิ่ม 0.75 g หลังฟอกเลือดเสร็จทุกครั้ง');
+  eq('piptazo แก้ขนาดเองแล้ว ขนาดที่เพิ่มหลังฟอกไม่เปลี่ยน', E.regText('piptazo', E.drugRec(it('piptazo', 4.5, 6, 4.5, 6, { edit: { d: 3.375, q: 8 } }), KK(null, 'HD')).reg), 'Piperacillin-tazobactam 3.375 g IV q 8 hr และให้เพิ่ม 0.75 g หลังฟอกเลือดเสร็จทุกครั้ง');
+  eq('piptazo เขียนทศนิยมครบ', [4.5, 2.25, 3.375, 0.75, 4].map(d => E.doseStr('piptazo', d)), ['4.5 g', '2.25 g', '3.375 g', '0.75 g', '4 g']);
+  eq('piptazo กรอกผิดหน่วย', [9.99, 10, 45, 4500].map(d => pt(4.5, 8, KK(60), {}, d, 8).ok), [true, false, false, false]);
+  r = E.drugRec(it('piptazo', 4500, 8, 4500, 8), KK(60)); eq('piptazo กรอก 4500 บอกให้ตรวจหน่วย', [r.ok, /กรัม/.test(r.msg)], [false, true]);
+  r = pt(2.25, 6, KK(30)); eq('piptazo ขนาดที่ลดมาแล้ว ไม่ลดซ้ำ', [r.ok, r.nodata, r.nodataWhy], [true, true, 'regimen']);
+  eq('piptazo เทียบคำสั่ง', [pt(4.5, 8, KK(30)).status, pt(4.5, 8, KK(15)).status, pt(4.5, 6, KK(30), {}, 4.5, 8).status, pt(4.5, 6, KK(30), { path: 'uk' }, 4.5, 8).status, pt(4.5, 6, KK(30), {}, 2.25, 6).status], ['ok', 'high', 'split', 'ok', 'low']);
+
+  // หน้านี้มีทั้งช่อง mg และช่อง g: พิมพ์ 1 ในช่อง mg (หมายถึง 1 g) หรือ 10 ในช่อง acyclovir (หมายถึง 10 mg/kg) ต้องให้ตรวจหน่วย ไม่สรุปว่าขนาดต่ำ
+  for (const [drug, ud, uq, hint] of [['ceftriaxone', 1000, 24, 'เป็น mg เช่น 1000'], ['cefazolin', 1000, 8, 'เป็น mg เช่น 1000'], ['ceftazidime', 1000, 8, 'เป็น mg เช่น 1000'], ['meropenem', 1000, 8, 'เป็น mg เช่น 1000'],
+    ['acyclovir_po', 400, 12, 'เป็น mg เช่น 200'], ['acyclovir', 10, 8, 'เป็น mg ไม่ใช่ mg/kg เช่น 500'], ['amoxclav_iv', 1000, 8, 'เป็น mg ของ amoxicillin เช่น 1000'], ['amoxclav_po', 500, 8, 'เป็น mg ของ amoxicillin เช่น 500']]) {
+    const at = d => E.drugRec(it(drug, ud, uq, d, uq), KK(60));
+    eq(`${drug} พิมพ์เลขแบบกรัม`, [0.5, 1, 2, 10, 49.9, 50].map(d => at(d).ok), [false, false, false, false, false, true]);
+    eq(`${drug} ข้อความบอกหน่วย`, at(1).msg, `ยานี้กรอกขนาดต่อครั้ง${hint} ตรวจตัวเลขและหน่วยอีกครั้ง`);
+  }
+  eq('ขนาดปกติที่แก้เองพิมพ์ 1', [E.drugRec(it('cefazolin', 1, 8, 1000, 8), KK(60)).msg, E.drugRec(it('amoxclav_po', 0.5, 8, 500, 8), KK(60)).ok], ['ขนาดปกติของยานี้เป็น mg เช่น 1000 ตรวจตัวเลขและหน่วยอีกครั้ง', false]);
+  eq('acyclovir ขนาดปกติเป็น mg/kg พิมพ์ 5 ได้', E.drugRec(it('acyclovir', 5, 8, 250, 8), KK(60)).ok, true);
+
+  // note ตรงกับตัวอย่างในสเปก 9.10 9.11 ทุกตัวอักษร
+  const p = P('M', 72, 55, 160, 2.1), head = ['Pharmacist note', '    - ประเมินขนาดยาตามการทำงานของไต วันที่ 8 พฤศจิกายน 2569', '        - ชาย อายุ 72 ปี น้ำหนัก 55.0 kg ส่วนสูง 160 cm BMI 21.5', '        - SCr 2.10 mg/dL วันที่ 8 พฤศจิกายน 2569', '        - CrCl 25.6 mL/min (Cockcroft-Gault ใช้ IBW 56.9 kg)'];
+  let item = it('meropenem', 1000, 8, 1000, 8);
+  eq('note 9.10', E.buildNote(p, K.A, [{ item, res: E.drugRec(item, K.A) }]).split('\n'), [...head, '    - Meropenem 1,000 mg IV q 8 hr ขนาดสูงกว่าที่แนะนำตามการทำงานของไต', '        - แนะนำ Meropenem 1,000 mg IV q 12 hr (CrCl อยู่ขอบช่วง เลือกแถว CrCl 26-50 mL/min)', '    - อ้างอิง ฉลากยา Meropenem (DailyMed สหรัฐ), SmPC Meropenem (emc อังกฤษ)']);
+  item = it('piptazo', 4.5, 6, 4.5, 6);
+  eq('note 9.11', E.buildNote(p, K.A, [{ item, res: E.drugRec(item, K.A) }]).split('\n'), [...head, '    - Piperacillin-tazobactam 4.5 g IV q 6 hr ขนาดสูงกว่าที่แนะนำตามการทำงานของไต', '        - แนะนำ Piperacillin-tazobactam 3.375 g IV q 6 hr (ช่วง CrCl 20-40 mL/min)', '    - อ้างอิง ฉลากยา Piperacillin-tazobactam (DailyMed สหรัฐ)']);
+  item = it('meropenem', 1000, 8, 1000, 8); const cap = P('F', 55, 52, 155, NaN, 'CAPD'), kc = E.kidney(cap);
+  eq('note meropenem CAPD', E.buildNote(cap, kc, [{ item, res: E.drugRec(item, kc) }]).split('\n').slice(-3), ['    - Meropenem 1,000 mg IV q 8 hr ควรปรับขนาดสำหรับผู้ป่วยล้างไตทางช่องท้อง', '        - แนะนำ Meropenem 500 mg IV q 24 hr (ครึ่งขนาดปกติ)', '    - อ้างอิง Nebraska Medicine renal dosage adjustment guideline 2026']);
 }
 
 // 9.7 CAPD

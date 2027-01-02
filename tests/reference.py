@@ -28,7 +28,13 @@ BANDS = {
     "acyclovir_po_200": [("R1", 10, False, None, True), ("R2", 0, True, 10, True)],
     "acyclovir_po_400": [("R1", 10, False, None, True), ("R2", 0, True, 10, True)],
     "acyclovir_po_800": [("R1", 25, False, None, True), ("R2", 10, True, 25, True), ("R3", 0, True, 10, True)],
+    "meropenem": [("R1", 50, False, None, True), ("R2", 26, True, 50, True), ("R3", 10, True, 25, True), ("R4", None, True, 10, False)],
+    "piptazo": [("R1", 40, False, None, True), ("R2", 20, True, 40, True), ("R3", None, True, 20, False)],
 }
+# piperacillin-tazobactam สเปก 6.5.2 แยกเป็นตารางของแต่ละประเทศ แล้วใช้หลักเลือกทางแนะนำ (หน้าเว็บเก็บเป็นตารางเดียวต่อขนาดปกติ)
+PT_US = {"other": {"R2": ("2.25", 6), "R3": ("2.25", 8), "HD": ("2.25", 12), "PD": ("2.25", 12)},
+         "noso": {"R2": ("3.375", 6), "R3": ("2.25", 6), "HD": ("2.25", 8), "PD": ("2.25", 8)}}
+PT_UK = {"R2": ("4.5", 8), "R3": ("4.5", 12), "HD": ("4.5", 12)}
 
 
 def dec(x):
@@ -133,16 +139,26 @@ def drug(item, k):
     ivs = INTERVALS_PO if item["drug"] == "acyclovir_po" else INTERVALS
     if not (pos(ud) and uq in ivs and pos(od) and oq in ivs):
         return {"ok": False}
+    if item["drug"] == "piptazo":  # กรอกเป็นกรัม ตั้งแต่ 10 g ต่อครั้งให้ตรวจหน่วย
+        if od >= 10:
+            return {"ok": False}
+    elif od < 50 or (item["drug"] != "acyclovir" and ud < 50):  # กรอกเป็น mg น้อยกว่า 50 ให้ตรวจหน่วย (ขนาดปกติของ acyclovir ฉีดเป็น mg/kg)
+        return {"ok": False}
     ud, od = dec(ud), dec(od)
     sel = item.get("sel") or {}
     dial = k["dial"]
     choices, flags, cautions = [], [], 0
-    reg = None  # dict dose q load hd
+    reg = None  # dict dose q load hd add (ขนาดที่เพิ่มหลังฟอก ถ้าไม่เท่าขนาดเดิม)
     nodata = False
     name = item["drug"]
 
-    def R(dose, q, load=None, hd=None):
-        return {"dose": dose, "q": q, "load": load, "hd": hd}
+    def R(dose, q, load=None, hd=None, add=None):
+        return {"dose": dose, "q": q, "load": load, "hd": hd, "add": add}
+
+    def path_choice(rec, other):
+        v = pick(sel, "path", (rec, other), rec)
+        choices.append(["path", v, [rec, other]])
+        return v
 
     def row_choice(x, drugkey):
         kind, rows = bands_of(x, drugkey)
@@ -235,6 +251,35 @@ def drug(item, k):
                     x = k["crclNorm"] if v == "norm" else k["crcl"]
                 d, q = table[row_choice(x, bk)]
                 reg = R(D(d), q)
+    elif name == "meropenem":
+        half = ud / 2
+        if uq != 8 or ud not in (500, 1000, 2000):
+            nodata = True
+        elif dial == "HD":
+            dose = D(500) if ud == 500 and path_choice("uk", "shc") == "shc" else half
+            reg = R(dose, 24, hd="afterOnHD")
+        elif dial != "none":
+            full = ud == 500 or path_choice("neb", "ham") == "ham"
+            reg = R(ud if full else half, 24)
+        else:
+            row = row_choice(k["crcl"], "meropenem")
+            reg = R(ud if row in ("R1", "R2") else half, {"R1": 8, "R2": 12, "R3": 12, "R4": 24}[row])
+    elif name == "piptazo":
+        kind = {(D("4.5"), 8): "other", (D("4.5"), 6): "noso", (D("3.375"), 6): "other"}.get((ud, uq))
+        if kind is None:
+            nodata = True
+        else:
+            col = "HD" if dial == "HD" else "PD" if dial != "none" else row_choice(k["crcl"], "piptazo")
+            if col == "R1":
+                reg = R(ud, uq)
+            else:
+                src = "us"
+                if ud == D("4.5") and col != "PD":
+                    # 4.5 g ทุก 8 ชม. มีเฉพาะฉลากอังกฤษ ไม่ฟอกไตจึงแนะนำอังกฤษ นอกนั้นสหรัฐก่อน
+                    src = path_choice("uk", "us") if uq == 8 and col != "HD" else path_choice("us", "uk")
+                d, q = (PT_US[kind] if src == "us" else PT_UK)[col]
+                extra = {"us": D("0.75"), "uk": D("2.25")}[src] if col == "HD" else None
+                reg = R(D(d), q, hd="extraAfter" if extra else None, add=extra)
     elif name in ("amoxclav_iv", "amoxclav_po"):
         iv = name == "amoxclav_iv"
         if dial == "HD":
@@ -272,7 +317,7 @@ def drug(item, k):
     return {
         "ok": True, "nodata": nodata,
         "dose": num_out(reg["dose"]) if reg else None, "q": reg["q"] if reg else None,
-        "load": num_out(reg["load"]) if reg else None, "hd": reg["hd"] if reg else None,
+        "load": num_out(reg["load"]) if reg else None, "hd": reg["hd"] if reg else None, "add": num_out(reg["add"]) if reg else None,
         "status": status, "choices": choices, "flags": flags, "cautions": cautions,
     }
 
