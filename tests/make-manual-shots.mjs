@@ -1,7 +1,7 @@
 // ถ่ายรูปหน้าจอสำหรับคู่มือ manual/img/ จากหน้าเว็บในเครื่อง (จอมือถือ 390 px ความละเอียด 2 เท่า)
 // ใช้: node tests/make-manual-shots.mjs   แก้หน้าตาแอปแล้วรันใหม่ แล้วสร้าง PDF ด้วย tests/make-manual-pdf.mjs
 import { spawn } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -12,7 +12,8 @@ const out = join(root, 'manual', 'img'); mkdirSync(out, { recursive: true });
 const url = pathToFileURL(join(root, 'index.html')).href;
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const port = 9600 + Math.floor(Math.random() * 300);
-const chrome = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${mkdtempSync(join(tmpdir(), 'renal-shots-'))}`, '--disable-gpu', '--no-first-run', '--hide-scrollbars', 'about:blank'], { stdio: 'ignore' });
+const dir = mkdtempSync(join(tmpdir(), 'renal-shots-'));
+const chrome = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${dir}`, '--disable-gpu', '--no-first-run', '--hide-scrollbars', 'about:blank'], { stdio: 'ignore' });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let wsUrl;
 for (let i = 0; i < 60 && !wsUrl; i++) { try { wsUrl = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find(t => t.type === 'page')?.webSocketDebuggerUrl; } catch { /* starting */ } await sleep(200); }
@@ -84,4 +85,5 @@ await fresh('?example=1');
 await ev(`__t.click('#clear')`);
 await shot('s08-clear.png', '.tools-row');
 
-ws.close(); chrome.kill();
+const gone = new Promise(r => chrome.once('exit', r)); ws.close(); chrome.kill(); await Promise.race([gone, sleep(3000)]);
+rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); // ไม่ทิ้งโปรไฟล์ชั่วคราวไว้ในเครื่อง

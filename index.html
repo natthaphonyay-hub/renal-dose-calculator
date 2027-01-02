@@ -437,7 +437,7 @@ label:has(> #aki) { min-height: 44px; }
   <div class="footer-inner">
     <div class="footer-top">
       <div><h2 class="ftitle">Renal Dose Calculator</h2><div class="fsub">Renal Dose Adjustment Tool</div></div>
-      <div class="credit"><div>พัฒนาโดย</div><div class="org">DoseLogic</div><div>Version 0.2 รอบทดลอง | January 2027</div><div class="manual-link"><a href="manual/" target="_blank" rel="noopener">คู่มือการใช้</a></div></div>
+      <div class="credit"><div>พัฒนาโดย</div><div class="org">DoseLogic</div><div>Version 0.3 รอบทดลอง | January 2027</div><div class="manual-link"><a href="manual/" target="_blank" rel="noopener">คู่มือการใช้</a></div></div>
     </div>
     <div class="legal">ขนาดยาตามฉลากยา DailyMed สหรัฐ เอกสารกำกับยาอังกฤษ emc แนวทาง IDSA 2009 และตารางของโรงพยาบาลมหาวิทยาลัย (Hamilton 2016, Stanford 2026, Nebraska 2026) ตามลำดับแหล่ง ทุกค่ายังไม่ยืนยัน เครื่องมือนี้ช่วยเภสัชกรคิด ไม่ได้ตัดสินแทน ตรวจกับคำสั่งแพทย์และแนวทางของโรงพยาบาลทุกครั้ง<span id="logNotice" hidden><br>เว็บนี้นับจำนวนการเข้าใช้และเก็บค่าที่ใช้คำนวณแบบไม่ระบุตัวตน (ไม่เก็บอายุ น้ำหนัก ส่วนสูง SCr) เพื่อปรับปรุงเครื่องมือ ห้ามกรอกชื่อหรือ HN ผู้ป่วย</span></div>
   </div>
@@ -549,7 +549,7 @@ function weightUnusual(w) { return w < WEIGHT_CHECK[0] || w > WEIGHT_CHECK[1]; }
 function scrUnusual(scr, text) { return scr < SCR_CHECK[0] || scr >= SCR_CHECK[1] || scrLostPoint(text); }
 function scrLostPoint(text) { return /^0\d+$/.test(String(text).trim()); }
 
-// ค่าไต p: { sex, age, weight, height, scr, dial } weight ของผู้ป่วย HD = น้ำหนักหลังฟอก
+// ค่าไต p: { sex, age, weight, height, scr, dial, cwPick } weight ของผู้ป่วย HD = น้ำหนักหลังฟอก cwPick = 'IBW' เมื่อเภสัชเลือก IBW เอง
 function kidney(p) {
   const errs = [];
   const dial = p.dial || 'none';
@@ -569,9 +569,11 @@ function kidney(p) {
   if (errs.length) return { ok: false, msg: errs.join(' ') };
   const w = p.weight, i = ibw(p.sex, p.height), a = i + 0.4 * (w - i), b = r1(w / Math.pow(p.height / 100, 2));
   // แบ่งกลุ่มน้ำหนักด้วย BMI ที่แสดงบนจอ (ทศนิยม 1 ตำแหน่ง) เช่น 76.8 kg 160 cm ได้ 30.0 พอดี ไม่ใช่ 29.999999 ของเครื่อง
+  // light = BMI ปกติแต่หนักน้อยกว่า IBW (เทียบด้วยค่าที่แสดงบนจอ) แหล่งขัดกัน แนะนำน้ำหนักจริง (Nebraska 2026, Wake Forest 2025) เลือก IBW ได้ (Winter 2012 ผ่าน MDCalc)
+  const light = dial === 'none' && b >= 18.5 && b < 25 && r1(w) < r1(i);
   let key, cw;
-  if (b < 18.5) { key = 'TBW'; cw = w; } else if (b < 25) { key = 'IBW'; cw = i; } else { key = 'AdjBW'; cw = a; }
-  const base = { ok: true, dial, w, ibw: i, adjbw: a, bmi: b, obese: b >= 30, key, cw };
+  if (b < 18.5 || (light && p.cwPick !== 'IBW')) { key = 'TBW'; cw = w; } else if (b < 25) { key = 'IBW'; cw = i; } else { key = 'AdjBW'; cw = a; }
+  const base = { ok: true, dial, w, ibw: i, adjbw: a, bmi: b, obese: b >= 30, light, key, cw };
   if (dial !== 'none') return Object.assign(base, { crcl: null });
   const cg = wt => (140 - p.age) * wt / (72 * p.scr) * (p.sex === 'F' ? 0.85 : 1);
   const raw = cg(cw), bsa = Math.sqrt(p.height * w / 3600);
@@ -898,11 +900,12 @@ function buildNote(p, k, rows) {
   const refs = [];
   for (const { item, res } of rows) {
     if (!res.ok) continue;
-    const D = DRUGS[item.drug];
-    L.push(`    - ${D.name} ${doseStr(item.drug, item.ordered.d)} ${D.route} ${qTxt(item.ordered.q)} ${res.statusText}`);
-    if (!res.nodata && res.status !== 'ok') {
+    // ยาที่ต้องปรับขึ้น 2 บรรทัดติดกัน คำขึ้นต้นพี่กำหนด 2027-01-02 เติม "ใช้" ให้สองคำกว้างเกือบเท่ากันทุกฟอนต์ ชื่อยาจึงตรงกันโดยไม่ต้องเคาะวรรค
+    const D = DRUGS[item.drug], adjust = !res.nodata && res.status !== 'ok';
+    L.push(`    - ${adjust ? 'เดิมแพทย์สั่งใช้ ' : ''}${D.name} ${doseStr(item.drug, item.ordered.d)} ${D.route} ${qTxt(item.ordered.q)} ${res.statusText}`);
+    if (adjust) {
       const extra = [res.reg.noteBasis, res.reg.loadOpt ? `เริ่มด้วย loading ${doseStr(item.drug, res.reg.loadOpt)} ได้` : '', res.reg.single ? 'มีแหล่งเดียว' : ''].filter(Boolean).join(' ');
-      L.push(`        - แนะนำ ${regText(item.drug, res.reg)}${extra ? ` (${extra})` : ''}${res.reg.edited ? ` ${EDIT_MARK}` : ''}`);
+      L.push(`    - แนะนำปรับเป็น ${regText(item.drug, res.reg)}${extra ? ` (${extra})` : ''}${res.reg.edited ? ` ${EDIT_MARK}` : ''}`);
     }
     if (item.drug === 'ceftriaxone' && k.dial !== 'none' && res.status === 'ok') L.push('        - ไม่ต้องให้ยาเพิ่มหลังฟอก');
     for (const s of res.src) { const t = SRC_NOTE[s](D.refName || D.name); if (!refs.includes(t)) refs.push(t); }
@@ -916,16 +919,28 @@ function buildNote(p, k, rows) {
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const todayISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
-const STATE = { sex: null, dial: 'none', weightOk: null, scrOk: null, items: [], nextId: 1 }; // weightOk scrOk = ข้อความในช่องที่กดยืนยันแล้ว
+const STATE = { sex: null, dial: 'none', weightOk: null, scrOk: null, cw: null, items: [], nextId: 1 }; // weightOk scrOk = ข้อความในช่องที่กดยืนยันแล้ว cw = น้ำหนักในสูตรที่เภสัชเลือกเอง { at: bodyKey ตอนเลือก, v }
 
 function newItem(drug) {
   const s = DRUGS[drug].std[0];
   return { id: STATE.nextId++, drug, usual: { d: s[0], q: s[1] }, ordered: { d: drug === 'acyclovir' ? NaN : s[0], q: s[1] }, usualTouched: false, sel: {}, edit: null, severe: null, liver: false };
 }
+// เขียนใหม่เฉพาะเมื่อข้อความเปลี่ยน หน้านี้คำนวณซ้ำตอนช่องที่กรอกเสียโฟกัส ถ้าปุ่มหรือตัวเลือกถูกแทนที่ระหว่างกดลงกับปล่อย จะกดไม่ติด
+// เลือกด้วยแป้นลูกศร ตัวเลือกถูกวาดใหม่ ต้องคืนโฟกัส ไม่งั้นกดลูกศรต่อไม่ได้ (เมาส์และนิ้วไม่ต้องคืน)
+let byKey = false;
+document.addEventListener('keydown', () => { byKey = true; }, true);
+document.addEventListener('pointerdown', () => { byKey = false; }, true);
+function setHtml(box, html) {
+  if (box.html === html) return;
+  const a = document.activeElement, name = byKey && box.contains(a) && a.type === 'radio' ? a.name : '';
+  box.innerHTML = html; box.html = html;
+  if (name) { const on = box.querySelector(`input[name="${name}"]:checked`); if (on) on.focus({ preventScroll: true }); }
+}
+function bodyKey() { return [STATE.sex, STATE.dial, $('#weight').value.trim(), $('#height').value.trim()].join('|'); }
 function patient() {
   return {
     sex: STATE.sex, dial: STATE.dial, age: num($('#age').value), weight: num($('#weight').value), height: num($('#height').value),
-    scr: num($('#scr').value), scrDate: $('#scrDate').value, assessDate: $('#assessDate').value || todayISO(),
+    scr: num($('#scr').value), scrDate: $('#scrDate').value, assessDate: $('#assessDate').value || todayISO(), cwPick: STATE.cw ? STATE.cw.v : null,
   };
 }
 function intervalSelect(id, value, drug) {
@@ -973,8 +988,8 @@ function renderResult(it, res, k) {
     sev.querySelector('input').checked = res.severe;
     sev.querySelector('[data-severe-why]').textContent = res.severeAuto ? 'ติ๊กให้เองเพราะขนาดปกติรวม 6 g ต่อวันขึ้นไป เอาออกได้' : '';
   }
-  if (!k || !k.ok) { box.innerHTML = ''; return; }
-  if (!res.ok) { box.innerHTML = `<div class="empty">${esc(res.msg)}</div>`; return; }
+  if (!k || !k.ok) { setHtml(box, ''); return; }
+  if (!res.ok) { setHtml(box, `<div class="empty">${esc(res.msg)}</div>`); return; }
   const D = DRUGS[it.drug], parts = [];
   // 1 แถบสรุปผล สีตามผลเทียบคำสั่ง (ชุดสีเดียวกับ Drip และ TB)
   const vClass = res.nodata ? 'nodata' : res.status;
@@ -1003,7 +1018,7 @@ function renderResult(it, res, k) {
       ${base.q === null ? '' : `<div class="field"><label for="eq${it.id}">ช่วงห่าง</label>${intervalSelect(`eq${it.id}`, res.reg.q, it.drug).replace('<select', '<select data-f="eq"')}</div>`}
       ${res.reg.edited ? `<button type="button" class="btn" data-reset="${it.id}">ใช้ค่าที่แนะนำ</button>` : ''}</div></div></details>`);
   }
-  box.innerHTML = parts.join('');
+  setHtml(box, parts.join(''));
 }
 function renderKidney(p, k) {
   const card = $('#kCard'), body = $('#kBody');
@@ -1012,21 +1027,26 @@ function renderKidney(p, k) {
   const wlab = x => x === 'TBW' ? 'น้ำหนักจริง' : x;
   if (k.dial !== 'none') {
     $('#kBand').textContent = k.dial;
-    body.innerHTML = `<p>${esc(DIAL_LINE[k.dial])} ไม่คิด CrCl จากสูตร ใช้ขนาดสำหรับการฟอกไตของยาแต่ละตัว</p>
-      <p class="basis">${k.dial === 'HD' ? 'น้ำหนักหลังฟอก' : 'น้ำหนัก'} ${fmt1(k.w)} kg BMI ${fmt1(k.bmi)} IBW ${fmt1(k.ibw)} AdjBW ${fmt1(k.adjbw)} kg</p>`;
+    setHtml(body, `<p>${esc(DIAL_LINE[k.dial])} ไม่คิด CrCl จากสูตร ใช้ขนาดสำหรับการฟอกไตของยาแต่ละตัว</p>
+      <p class="basis">${k.dial === 'HD' ? 'น้ำหนักหลังฟอก' : 'น้ำหนัก'} ${fmt1(k.w)} kg BMI ${fmt1(k.bmi)} IBW ${fmt1(k.ibw)} AdjBW ${fmt1(k.adjbw)} kg</p>`);
     return;
   }
   $('#kBand').textContent = 'Cockcroft-Gault';
   const other = ['TBW', 'IBW', 'AdjBW'].filter(x => x !== k.key).map(x => `${wlab(x)} ${fmt1(k.variants[x])}`).join(', ');
   const acy = STATE.items.some(it => it.drug.startsWith('acyclovir'));
-  body.innerHTML = `<div class="kbig"><b>${fmt1(k.crcl)}</b><span>mL/min ใช้ ${wlab(k.key)} ${fmt1(k.cw)} kg</span></div>
+  const cwOpt = (v, kg, mark) => `
+      <label class="opt${k.key === v ? ' on' : ''}"><input type="radio" name="cw" data-cw value="${v}"${k.key === v ? ' checked' : ''}>
+      <span>${wlab(v)} ${fmt1(kg)} kg ได้ CrCl ${fmt1(k.variants[v])}</span><span class="mark">${mark}</span></label>`;
+  const cwTitle = 'น้ำหนักจริงน้อยกว่า IBW เลือกน้ำหนักในสูตร';
+  setHtml(body, `<div class="kbig"><b>${fmt1(k.crcl)}</b><span>mL/min ใช้ ${wlab(k.key)} ${fmt1(k.cw)} kg</span></div>
+    ${k.light ? `<div class="choice" role="radiogroup" aria-label="${cwTitle}"><div class="ctitle">${cwTitle}</div><div class="optrow">${cwOpt('TBW', k.w, 'แนะนำ Nebraska 2026')}${cwOpt('IBW', k.ibw, 'Winter 2012')}</div></div>` : ''}
     ${acy ? `<p class="basis">CrCl ต่อ 1.73 ตร.ม. (ใช้กับ acyclovir) ${fmt1(k.crclNorm)}</p>` : ''}
     <details class="fold"><summary>ค่าอื่นและที่มา</summary><div>
       <div class="kv"><b>CrCl จากน้ำหนักแบบอื่น</b><span class="num">${esc(other)}</span></div>
       <div class="kv"><b>BMI / IBW / AdjBW</b><span class="num">${fmt1(k.bmi)} / ${fmt1(k.ibw)} / ${fmt1(k.adjbw)} kg</span></div>
       <div class="kv"><b>พื้นที่ผิวกาย (Mosteller)</b><span class="num">${k.bsa.toFixed(2)} m2</span></div>
-      <p class="small">น้ำหนักในสูตรตามกลุ่ม BMI น้อยกว่า 18.5 ใช้น้ำหนักจริง, 18.5 ถึงน้อยกว่า 25 ใช้ IBW, 25 ขึ้นไปใช้ AdjBW (Winter 2012 ผ่าน MDCalc) ไม่ปัด SCr</p>
-    </div></details>`;
+      <p class="small">น้ำหนักในสูตรตามกลุ่ม BMI น้อยกว่า 18.5 ใช้น้ำหนักจริง, 18.5 ถึงน้อยกว่า 25 ใช้ IBW, 25 ขึ้นไปใช้ AdjBW (Winter 2012 ผ่าน MDCalc) ถ้า BMI 18.5 ถึงน้อยกว่า 25 แต่น้ำหนักจริงน้อยกว่า IBW แนะนำน้ำหนักจริง (Nebraska 2026, Wake Forest 2025) ไม่ปัด SCr</p>
+    </div></details>`);
 }
 
 // ถามยืนยันน้ำหนักและ SCr ที่พบไม่บ่อย ตอบ true ระหว่างรอ แก้ค่าไหนต้องยืนยันค่านั้นใหม่
@@ -1055,12 +1075,12 @@ function confirmGate(p, k) {
       ? `<button type="button" id="${o.id}">ยืนยัน ${o.name} ถูกต้อง</button>`
       : `<button type="button" disabled>ยืนยันแล้วว่า ${o.name} ถูกต้อง</button>`).join('')}</div>`
     : odd.length ? `<div class="lab">ข้อควรระวัง</div>${odd.map(o => `<p>${o.why} ${nb('ยืนยันแล้วว่าถูกต้อง')}</p>`).join('')}` : '';
-  // เขียนใหม่เฉพาะเมื่อข้อความเปลี่ยน หน้านี้คำนวณซ้ำตอนช่องที่กรอกเสียโฟกัส ถ้าปุ่มถูกแทนที่ระหว่างกดลงกับปล่อย จะกดไม่ติด
-  if (box.html !== html) { box.innerHTML = html; box.html = html; }
+  setHtml(box, html);
   return wait;
 }
 
 function update() {
+  if (STATE.cw && STATE.cw.at !== bodyKey()) STATE.cw = null; // แก้เพศ น้ำหนัก ส่วนสูง หรือการฟอกไต กลับเป็นทางที่แนะนำ
   const p = patient();
   $('#weightLab').textContent = STATE.dial === 'HD' ? 'น้ำหนักหลังฟอก (kg)' : 'น้ำหนัก (kg)';
   $('#scrBox').hidden = STATE.dial !== 'none'; $('#scrDateBox').hidden = STATE.dial !== 'none'; $('#akiBox').hidden = STATE.dial !== 'none';
@@ -1111,6 +1131,7 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('change', e => {
   const t = e.target, it = itemOf(t);
+  if (t.matches('[data-cw]')) { STATE.cw = { at: bodyKey(), v: t.value }; STATE.items.forEach(x => { x.edit = null; }); update(); return; }
   if (t.matches('[data-choice]') && it) { it.sel[t.dataset.choice] = t.value; it.edit = null; update(); return; }
   if (!it) { update(); return; }
   const f = t.dataset.f;
@@ -1132,6 +1153,7 @@ document.addEventListener('input', e => {
     if (!it.usualTouched && it.drug !== 'acyclovir') { it.usual.d = it.ordered.d; const udf = t.closest('[data-card]').querySelector('[data-f="ud"]'); if (udf) udf.value = t.value; }
   } else if (f === 'ed') {
     const c = t.closest('[data-card]'), q = c.querySelector('[data-f="eq"]');
+    c.querySelector('[data-result]').html = null; // ค่าที่กำลังพิมพ์ไม่อยู่ใน html ที่จำไว้ ออกจากช่องแล้วต้องวาดใหม่ พิมพ์ค่าที่ใช้ไม่ได้จะกลับเป็นค่าที่แนะนำ
     it.edit = { d: num(t.value), q: q ? Number(q.value) : null };
     const p = patient(), k = kidney(p);
     if (k.ok) { const rows = STATE.items.map(x => ({ item: x, res: drugRec(x, k) })); $('#note').textContent = buildNote(p, k, rows); logQueue(logRows(k, rows)); }
@@ -1172,6 +1194,7 @@ function loadExample() {
   logExampleAt = Date.now();
   STATE.sex = 'M'; document.querySelectorAll('button[data-sex]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.sex === 'M')));
   STATE.dial = 'none'; document.querySelectorAll('button[data-dial]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.dial === 'none')));
+  STATE.cw = null;
   $('#age').value = 72; $('#weight').value = 55; $('#height').value = 160; $('#scr').value = 2.1;
   STATE.items = [newItem('cefazolin'), newItem('acyclovir')];
   STATE.items[1].usual = { d: 10, q: 8 }; STATE.items[1].ordered = { d: 550, q: 8 }; STATE.items[1].usualTouched = true;
@@ -1207,7 +1230,7 @@ $('#clear').addEventListener('click', () => {
    ไม่ส่งชื่อ HN อายุ วันที่ น้ำหนัก ส่วนสูง SCr ส่งยา 1 ตัวต่อ 1 แถว เมื่อตัวเลขนิ่ง 8 วินาที และตอนกดคัดลอก
    ปิดเองเมื่อเปิดจากไฟล์ในเครื่อง ใน Chrome อัตโนมัติ (ทดสอบ ถ่ายรูปคู่มือ) และเมื่อมี ?nolog ในลิงก์ ---------- */
 const LOG_URL = 'https://script.google.com/macros/s/AKfycbyelczLFGoo5j3icdHnCxg07gW3FbS3s95XX7grzbulcAfHgzEh0SByhl44W-89bs580A/exec';
-const LOG_VER = '0.2';
+const LOG_VER = '0.3';
 let logExampleAt = 0, logUserAt = 0;
 const logPend = { timer: 0, last: '', rows: null };
 function logOn() {

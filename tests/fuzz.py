@@ -3,7 +3,8 @@
 
 ใช้: python3 -I tests/fuzz.py [จำนวนโจทย์สุ่ม=40000] [seed=20261108]
 ไล่ครบ: การจัดแถวของยาทุกตาราง ค่าไต 0.0 ถึง 200.0 ทีละ 0.1
-สุ่ม: เพศ อายุ น้ำหนัก ส่วนสูง SCr การฟอกไต ยา ขนาดปกติ ขนาดที่สั่ง ตัวเลือกทุกแบบ ติ๊กติดเชื้อรุนแรง ตับผิดปกติ การแก้ขนาด
+       น้ำหนักรอบเส้น IBW และรอบเส้น BMI 18.5 กับ 25 ทุกส่วนสูง 120.0 ถึง 220.0 cm ทีละ 0.1 ทั้งสองเพศ ทุกทางที่เลือกน้ำหนักในสูตร
+สุ่ม: เพศ อายุ น้ำหนัก ส่วนสูง SCr การฟอกไต น้ำหนักในสูตรที่เลือก ยา ขนาดปกติ ขนาดที่สั่ง ตัวเลือกทุกแบบ ติ๊กติดเชื้อรุนแรง ตับผิดปกติ การแก้ขนาด
        และค่านอกช่วงบางส่วน เพื่อดูว่าทั้งสองตัวปฏิเสธเหมือนกัน
 ล้มเมื่อ: ผลไม่ตรงแม้แต่ข้อเดียว หรือโจทย์ที่ควรคำนวณได้กลับคำนวณไม่ได้
 """
@@ -59,7 +60,9 @@ def make_case():
          "weight": pick_value(r(25, 200, 0.1), r(10, 19.9, 0.1), r(250.1, 300, 0.1)),
          "height": pick_value(rnd.choice([r(125, 205, 0.1), r(140, 185, 1), r(140, 185, 1)]), r(100, 119, 1), r(221, 240, 1)),
          "scr": pick_value(rnd.choice([r(0.3, 3, 0.01), r(0.3, 12, 0.01)]), r(0.05, 0.19, 0.01), r(20.01, 30, 0.01)),
-         "dial": dial}
+         "dial": dial, "cwPick": rnd.choice([None, None, "IBW", "IBW", "TBW", "AdjBW", "x"])}
+    if rnd.random() < 0.3 and 120 <= p["height"] <= 220:  # คน BMI 18 ถึง 25.5 ให้เจอกรณีหนักน้อยกว่า IBW มากพอ
+        p["weight"] = round(rnd.uniform(18, 25.5) * (p["height"] / 100) ** 2, 1)
     if rnd.random() < 0.01:
         p["sex"] = None
     drug = rnd.choice(DRUGS)
@@ -113,14 +116,39 @@ def main():
                 print("จัดแถวไม่ตรง", g, e["c"], [kind, ids])
     print(f"จัดแถว {len(grid):,} ค่า ไม่ตรง {bad}")
 
-    # 2 สุ่มโจทย์เต็ม
+    # 2 เส้นแบ่งน้ำหนักในสูตร ทุกส่วนสูง
+    edge = []
+    for sex in "MF":
+        for h10 in range(1200, 2201):
+            h = h10 / 10
+            ibw = (50 if sex == "M" else 45.5) + 2.3 * (h / 2.54 - 60)
+            for mid in (ibw, 18.45 * (h / 100) ** 2, 24.95 * (h / 100) ** 2):
+                for d in (-0.2, -0.1, 0, 0.1, 0.2):
+                    w = round(mid + d, 1)
+                    if 20 <= w <= 250:
+                        edge += [{"p": {"sex": sex, "age": 75, "weight": w, "height": h, "scr": 1.7, "dial": "none", "cwPick": c}} for c in (None, "IBW")]
+    eng = []
+    for i in range(0, len(edge), 20000):
+        eng += run_engine(edge[i:i + 20000])
+    edge_bad, two_ways = 0, 0
+    for c, e in zip(edge, eng):
+        rr = ref.scenario(c)
+        two_ways += rr["k"]["light"]
+        if e != rr:
+            edge_bad += 1
+            if edge_bad <= 10:
+                print("เส้นแบ่งน้ำหนักไม่ตรง", json.dumps(c, ensure_ascii=False), e, rr)
+    bad += edge_bad
+    print(f"เส้นแบ่งน้ำหนัก {len(edge):,} คน มี 2 ทางให้เลือก {two_ways:,} ไม่ตรง {edge_bad}")
+
+    # 3 สุ่มโจทย์เต็ม
     cases = [make_case() for _ in range(N)]
     eng = []
     for i in range(0, N, 5000):
         eng += run_engine(cases[i:i + 5000])
     mism = 0
     computed = {"none": 0, "HD": 0, "CAPD": 0, "APD": 0}
-    status_count, choice_count, flag_count = {}, 0, 0
+    status_count, choice_count, flag_count, light_count = {}, 0, 0, {"TBW": 0, "IBW": 0}
     for c, e in zip(cases, eng):
         rr = ref.scenario(c)
         if norm(e) != norm(rr):
@@ -133,11 +161,14 @@ def main():
             status_count[st] = status_count.get(st, 0) + 1
             choice_count += len(rr["r"]["choices"]) > 0
             flag_count += len(rr["r"]["flags"]) > 0
+            if rr["k"]["light"]:
+                light_count[rr["k"]["key"]] += 1
     total = sum(computed.values())
     print(f"สุ่ม {N:,} โจทย์ คำนวณได้ {total:,} (ไม่ฟอก {computed['none']:,} HD {computed['HD']:,} CAPD {computed['CAPD']:,} APD {computed['APD']:,})")
     print(f"ผลเทียบคำสั่ง {status_count} มีตัวเลือกให้เภสัช {choice_count:,} มีป้ายเตือน {flag_count:,}")
+    print(f"หนักน้อยกว่า IBW ใช้น้ำหนักจริง {light_count['TBW']:,} เลือก IBW {light_count['IBW']:,}")
     print(f"ไม่ตรง {mism}")
-    if bad or mism or total < N * 0.6:
+    if bad or mism or total < N * 0.6 or min(light_count.values()) < N * 0.01 or not two_ways:
         print("ล้ม")
         sys.exit(1)
     print("ผ่าน")

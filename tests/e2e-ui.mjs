@@ -2,9 +2,11 @@
 // แล้วอ่านขนาดที่แนะนำ ป้ายเทียบคำสั่ง และข้อความ note บนจอ เทียบกับตัวคำนวณที่โหลดแยกใน Node
 // และตรวจว่าไม่มีอะไรล้นจอที่ความกว้าง 300 ถึง 1280 px ถ่ายภาพจอไว้ที่ tmp/shots/
 // น้ำหนักนอก 30 ถึง 150 kg และ SCr น้อยกว่า 0.4 ตั้งแต่ 10 หรือพิมพ์ 08 ต้องไม่มีผลใดบนจอจนกว่าจะกดยืนยัน (กดด้วยเมาส์และแป้นพิมพ์จริง)
-// ใช้: node tests/e2e-ui.mjs [จำนวนโจทย์สุ่ม=300]   (ต้องมี Google Chrome ที่ตำแหน่งปกติของ macOS)
+// BMI ปกติแต่หนักน้อยกว่า IBW ต้องขึ้นให้เลือกน้ำหนักในสูตร แนะนำน้ำหนักจริง เลือก IBW แล้วค่าไต ขนาดยา และ note เปลี่ยนตาม แก้ตัวผู้ป่วยแล้วกลับทางที่แนะนำ
+// พิมพ์ช่องใดแล้วกดปุ่มหรือตัวเลือกต่อทันที ต้องติดตั้งแต่ครั้งแรก
+// ใช้: node tests/e2e-ui.mjs [จำนวนโจทย์สุ่ม=300] [ส่วน]   ไม่ใส่ส่วน = ทุกส่วน รันพร้อมกันทีละ 5 (ต้องมี Google Chrome ที่ตำแหน่งปกติของ macOS)
 import { spawn } from 'node:child_process';
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -16,14 +18,37 @@ const url = process.env.E2E_URL || pathToFileURL(join(root, 'index.html')).href;
 const shots = join(root, 'tmp', 'shots'); mkdirSync(shots, { recursive: true });
 const E = loadEngine();
 const N = Number(process.argv[2] || 300);
+const PARTS = ['สุ่ม1', 'สุ่ม2', 'สุ่ม3', 'SCr', 'น้ำหนักในสูตร', 'ยาใหม่', 'น้ำหนัก', 'ล้นจอ', 'คลิกแรก', 'ล้างข้อมูล'], PART = process.argv[3];
+if (PART && !PARTS.includes(PART)) { console.log(`ไม่มีส่วน ${PART} มี ${PARTS.join(' ')}`); process.exit(2); }
+if (!PART) { // แต่ละส่วนเป็นโปรเซสของตัวเอง มี Chrome ของตัวเอง
+  const queue = [...PARTS], out = {}; let failed = 0;
+  const work = async () => {
+    for (let p; (p = queue.shift());) await new Promise(done => {
+      const c = spawn(process.execPath, [fileURLToPath(import.meta.url), String(N), p]); out[p] = '';
+      for (const s of [c.stdout, c.stderr]) s.on('data', d => { out[p] += d; });
+      c.on('close', code => { if (code) failed++; done(); });
+    });
+  };
+  await Promise.all(Array.from({ length: 5 }, work));
+  for (const p of PARTS) console.log(`[${p}] ${out[p].trim()}`);
+  console.log(failed ? `ล้ม ${failed} ส่วน` : `ผ่านทุกส่วน ${PARTS.length} ส่วน`);
+  process.exit(failed ? 1 : 0);
+}
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 // macOS ปิด Chrome ที่ไม่มีหน้าต่างราววินาทีที่ 32 (สาเหตุกับที่ตั้งค่า อยู่หัวไฟล์ ลองกด.mjs ของสกิล ui-design) load() จึงเปิดตัวใหม่ก่อนถึงเวลา
-let chrome, ws, born, seq = 0; const waiting = new Map(), pageErrors = [];
+let chrome, ws, born, dir, seq = 0; const waiting = new Map(), pageErrors = [];
+// ปิด Chrome แล้วลบโปรไฟล์ชั่วคราว ไม่งั้นค้างใน $TMPDIR รอบละหลายสิบ MB ต้องรอปิดจริงก่อนลบ
+async function stopChrome() {
+  if (!chrome) return;
+  const old = chrome, gone = new Promise(r => old.once('exit', r)), mine = ws; chrome = null; ws = null;
+  if (mine) mine.close(); old.kill(); await Promise.race([gone, sleep(3000)]);
+  rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+}
 process.on('exit', () => chrome && chrome.kill()); // ตัวทดสอบล้มกลางทางก็ไม่ทิ้ง Chrome ค้าง
 async function startChrome() {
-  if (chrome) { const old = ws; ws = null; old.close(); chrome.kill(); }
-  const dir = mkdtempSync(join(tmpdir(), 'renal-e2e-'));
+  await stopChrome();
+  dir = mkdtempSync(join(tmpdir(), 'renal-e2e-'));
   born = Date.now();
   chrome = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${dir}`,
     '--disable-gpu', '--no-first-run', '--hide-scrollbars', 'about:blank'], { stdio: 'ignore' });
@@ -78,7 +103,7 @@ async function realClick(sel, times = 1, fx = 0.5, fy = 0.5) { // fx fy = ตำ
   for (let i = 1; i <= times; i++) for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x: at[0], y: at[1], button: 'left', clickCount: i });
   return true;
 }
-const KEYS = { Tab: 9, Enter: 13, Backspace: 8 };
+const KEYS = { Tab: 9, Enter: 13, Backspace: 8, ArrowDown: 40, ArrowUp: 38 };
 async function realKey(key) {
   for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key, code: key, windowsVirtualKeyCode: KEYS[key], ...(key === 'Enter' && type === 'keyDown' ? { text: '\r' } : {}) });
 }
@@ -117,6 +142,7 @@ const H = String.raw`
     type(sel, v) { const el = document.querySelector(sel); if (!el) throw new Error('ไม่เจอ ' + sel); el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); },
     pick(sel, v) { const el = document.querySelector(sel); if (!el) throw new Error('ไม่เจอ ' + sel); el.value = String(v); el.dispatchEvent(new Event('change', { bubbles: true })); },
     radio(card, key, v) { const el = document.querySelector('[data-card="' + card + '"] input[data-choice="' + key + '"][value="' + v + '"]'); if (!el) return false; el.click(); return true; },
+    cwPick(v) { const el = document.querySelector('#kBody [data-cw][value="' + v + '"]'); if (!el) return false; el.click(); return true; },
     read(card) {
       const c = document.querySelector('[data-card="' + card + '"]');
       const q = s => c.querySelector(s);
@@ -129,6 +155,7 @@ const H = String.raw`
         note: document.querySelector('#noteCard').hidden ? null : document.querySelector('#note').textContent,
         assess: document.querySelector('#assessDate').value, scrDate: document.querySelector('#scrDate').value,
         crclShown: document.querySelector('.kbig b') ? document.querySelector('.kbig b').textContent : null,
+        cw: [...document.querySelectorAll('#kBody [data-cw]')].map(i => i.value + (i.checked ? '*' : '')),
       };
     },
     gate() {
@@ -149,21 +176,21 @@ function makeCase(i) {
   const u = pick(std);
   const po = drug === 'acyclovir_po';
   const gram = E.DRUGS[drug].unit === 'g';
+  const height = step(140, 195, 1), normal = rnd() < 0.3; // 3 ใน 10 คน BMI 18 ถึง 25.5 ให้เจอกรณีหนักน้อยกว่า IBW มากพอ
   const ordD = drug === 'acyclovir' ? step(150, 1200, 50) : po ? pick([u[0], 200, 400, 800]) : gram ? pick([u[0], u[0], 4.5, 3.375, 2.25]) : pick([u[0], u[0], drug.startsWith('amoxclav') ? 875 : 2000, 500]);
   return {
-    p: { sex: pick(['M', 'F']), age: step(18, 99, 1), weight: step(30, 180, 0.1), height: step(140, 195, 1), scr: rnd() < 0.15 ? pick([step(0.2, 0.39, 0.01), step(10, 20, 0.1)]) : step(0.4, 9.99, 0.01), dial },
+    p: { sex: pick(['M', 'F']), age: step(18, 99, 1), weight: normal ? Math.round(step(18, 25.5, 0.1) * (height / 100) ** 2 * 10) / 10 : step(30, 180, 0.1), height, scr: rnd() < 0.15 ? pick([step(0.2, 0.39, 0.01), step(10, 20, 0.1)]) : step(0.4, 9.99, 0.01), dial },
     item: { drug, usual: { d: u[0], q: u[1] }, ordered: { d: ordD, q: po ? pick([u[1], E.FIVE_DAILY, 8, 12]) : pick([u[1], 8, 12, 24]) }, sel: {}, edit: null, severe: null, liver: rnd() < 0.3 },
     clickStd: !E.DRUGS[drug].stdOnly || rnd() < 0.7, // ยาที่ขนาดปกติเป็นปุ่ม บางโจทย์ไม่กด ให้ขนาดปกติตามที่สั่งเอง
-    choose: rnd() < 0.5, edit: rnd() < 0.15 ? { d: gram ? step(0.5, 4.5, 0.125) : step(100, 1500, 50), q: pick([12, 24]) } : null,
+    cwIBW: rnd() < 0.5, choose: rnd() < 0.5, edit: rnd() < 0.15 ? { d: gram ? step(0.5, 4.5, 0.125) : step(100, 1500, 50), q: pick([12, 24]) } : null,
   };
 }
 
 let checked = 0, bad = 0;
-const stat = { note: 0, rec: 0, nodata: 0, choice: 0, alt: 0, edit: 0, confirm: 0, confirmScr: 0, dial: {}, drug: {} };
+const stat = { note: 0, rec: 0, nodata: 0, choice: 0, alt: 0, edit: 0, confirm: 0, confirmScr: 0, cw: 0, cwIBW: 0, dial: {}, drug: {} };
 const fail = (msg, extra) => { bad++; if (bad <= 15) console.log('ไม่ตรง', msg, extra ? JSON.stringify(extra) : ''); };
-await load(1280);
-for (let i = 0; i < N; i++) {
-  const c = makeCase(i);
+const mine = PART.startsWith('สุ่ม') ? Array.from({ length: N }, (_, i) => makeCase(i)).filter((_, i) => i % 3 === Number(PART.slice(-1)) - 1) : []; // โจทย์ชุดเดียวกัน แบ่ง 3 ส่วน
+for (const c of mine) {
   await load(1280);
   const card = await ev('Number(document.querySelector("[data-card]").dataset.card)');
   await ev(`__t.click('button[data-sex="${c.p.sex}"]')`);
@@ -174,6 +201,8 @@ for (let i = 0; i < N; i++) {
   if (g.wait[0] !== askW || g.wait[1] !== askS || g.kidney === need || g.note === need || (g.results > 0) === need) fail('การรอยืนยันน้ำหนักหรือ SCr', { p: c.p, g });
   if (askW && g.wait[0]) { await ev(`__t.click('#weightOk')`); stat.confirm++; }
   if (askS && g.wait[1]) { await ev(`__t.click('#scrOk')`); stat.confirmScr++; }
+  const p = Object.assign({}, c.p, { scr: c.p.dial === 'none' ? c.p.scr : NaN });
+  if (E.kidney(p).light) { stat.cw++; if (c.cwIBW && await ev(`__t.cwPick('IBW')`)) { p.cwPick = 'IBW'; stat.cwIBW++; } }
   await ev(`__t.pick('[data-card="${card}"] [data-f="drug"]', '${c.item.drug}')`);
   if (c.item.drug !== 'ceftriaxone') c.item.liver = false; // ช่องตับมีเฉพาะการ์ด ceftriaxone
   if (c.item.liver) await ev(`__t.click('[data-card="${card}"] [data-f="liver"]')`);
@@ -192,7 +221,6 @@ for (let i = 0; i < N; i++) {
     await ev(`__t.pick('[data-card="${card}"] [data-f="oq"]', '${c.item.ordered.q}')`);
   }
   // ผลจากตัวคำนวณ ตัวเลือกแนะนำก่อน แล้วสลับตัวเลือกที่ไม่แนะนำถ้าสุ่มได้
-  const p = Object.assign({}, c.p, { scr: c.p.dial === 'none' ? c.p.scr : NaN });
   const k = E.kidney(p);
   if (!k.ok) { fail('คำนวณค่าไตไม่ได้ทั้งที่ค่าอยู่ในช่วง', c); continue; }
   let res = E.drugRec(c.item, k);
@@ -218,6 +246,8 @@ for (let i = 0; i < N; i++) {
   const P2 = Object.assign({}, p, { assessDate: got.assess, scrDate: got.scrDate });
   const wantNote = E.buildNote(P2, k, [{ item: c.item, res }]);
   if (k.dial === 'none' && got.crclShown !== k.crcl.toFixed(1)) fail('CrCl บนจอ', { case: c, got: got.crclShown, want: k.crcl });
+  const wantCw = k.light ? ['TBW', 'IBW'].map(v => v + (k.key === v ? '*' : '')) : [];
+  if (JSON.stringify(got.cw) !== JSON.stringify(wantCw)) fail('กล่องเลือกน้ำหนักในสูตร', { case: c, got: got.cw, want: wantCw });
   if (res.nodata) { if (!got.nodata) fail('ควรขึ้นยังไม่รองรับ', c); }
   else if (got.rec !== E.regText(c.item.drug, res.reg)) fail('ขนาดที่แนะนำบนจอ', { case: c, got: got.rec, want: E.regText(c.item.drug, res.reg) });
   if (got.note !== wantNote) fail('note', { case: c, got: got.note, want: wantNote });
@@ -229,12 +259,13 @@ for (let i = 0; i < N; i++) {
   const wantChoices = res.choices.map(ch => `${ch.key}=${ch.value}`).sort();
   if (JSON.stringify(got.choices) !== JSON.stringify(wantChoices)) fail('ตัวเลือก', { case: c, got: got.choices, want: wantChoices });
 }
-console.log(`กดหน้าเว็บ ${checked} โจทย์ ไม่ตรง ${bad}`);
-console.log(`อ่านได้จริง: note ${stat.note} ขนาดที่แนะนำ ${stat.rec} ยังไม่รองรับ ${stat.nodata} มีตัวเลือก ${stat.choice} กดตัวเลือกที่ไม่แนะนำ ${stat.alt} แก้ขนาด ${stat.edit} กดยืนยันน้ำหนัก ${stat.confirm} กดยืนยัน SCr ${stat.confirmScr} การฟอก ${JSON.stringify(stat.dial)} ยา ${JSON.stringify(stat.drug)}`);
+if (mine.length) console.log(`กดหน้าเว็บ ${checked} โจทย์ ไม่ตรง ${bad}`);
+if (mine.length) console.log(`อ่านได้จริง: note ${stat.note} ขนาดที่แนะนำ ${stat.rec} ยังไม่รองรับ ${stat.nodata} มีตัวเลือก ${stat.choice} กดตัวเลือกที่ไม่แนะนำ ${stat.alt} แก้ขนาด ${stat.edit} กดยืนยันน้ำหนัก ${stat.confirm} กดยืนยัน SCr ${stat.confirmScr} หนักน้อยกว่า IBW ${stat.cw} กดเลือก IBW ${stat.cwIBW} การฟอก ${JSON.stringify(stat.dial)} ยา ${JSON.stringify(stat.drug)}`);
+if (mine.length >= 90 && !stat.cwIBW) { bad++; console.log('ไม่มีโจทย์ที่กดเลือก IBW เลย ถือว่าล้ม'); }
 if (stat.note < checked || stat.rec + stat.nodata < checked) { bad++; console.log('มีโจทย์ที่อ่านผลบนจอไม่ได้ ถือว่าล้ม'); }
 
 // ปุ่มล้างข้อมูล: กดครั้งแรกยังไม่ล้าง กดซ้ำทันที (ดับเบิลคลิก) ยังไม่ล้าง กดครั้งที่สองหลังครึ่งวินาทีล้างทั้งหมด ปล่อยไว้ 4 วินาทีปุ่มกลับเป็นเหมือนเดิม
-{
+if (PART === 'ล้างข้อมูล') {
   await load(390, 900, '?example=1');
   const st = () => ev(`({ age: document.querySelector('#age').value, height: document.querySelector('#height').value, weight: document.querySelector('#weight').value, scr: document.querySelector('#scr').value,
     sex: [...document.querySelectorAll('button[data-sex][aria-pressed="true"]')].length, dial: document.querySelector('button[data-dial][aria-pressed="true"]').dataset.dial,
@@ -256,7 +287,7 @@ if (stat.note < checked || stat.rec + stat.nodata < checked) { bad++; console.lo
 }
 
 // ยืนยันน้ำหนักนอก 30 ถึง 150 kg (พี่สั่ง 2027-01-02 เกณฑ์และวิธีเดียวกับหน้ายาหยด)
-{
+if (PART === 'น้ำหนัก') {
   let n = 0, nBad = 0;
   const wok = (cond, msg, got) => { n++; if (!cond) { nBad++; fail(`ยืนยันน้ำหนัก: ${msg}`, got); } };
   const wst = () => ev(`(() => {
@@ -332,7 +363,7 @@ if (stat.note < checked || stat.rec + stat.nodata < checked) { bad++; console.lo
 }
 
 // ยืนยัน SCr ที่พบไม่บ่อย และกรณีที่ต้องยืนยันทั้งน้ำหนักและ SCr (พี่สั่ง 2027-01-02)
-{
+if (PART === 'SCr') {
   let n = 0, nBad = 0;
   const sok = (cond, msg, got) => { n++; if (!cond) { nBad++; fail(`ยืนยัน SCr: ${msg}`, got); } };
   const sst = () => ev(`(() => {
@@ -409,13 +440,91 @@ if (stat.note < checked || stat.rec + stat.nodata < checked) { bad++; console.lo
   console.log(`ยืนยัน SCr ${n} ข้อ ไม่ผ่าน ${nBad}`);
 }
 
+// น้ำหนักในสูตรเมื่อ BMI ปกติแต่หนักน้อยกว่า IBW (พี่สั่ง 2027-01-02) ตัวเลขคาดหวังจากสเปกข้อ 9.12 (คน G)
+if (PART === 'น้ำหนักในสูตร') {
+  let n = 0, nBad = 0;
+  const cok = (cond, msg, got) => { n++; if (!cond) { nBad++; fail(`น้ำหนักในสูตร: ${msg}`, got); } };
+  const cst = () => ev(`(() => {
+    const el = s => document.querySelector(s), seen = s => !!el(s) && !el(s).closest('[hidden]'), T = e => e ? e.textContent.replace(/\\s+/g, ' ').trim() : '';
+    return { title: T(el('#kBody .ctitle')), opts: [...document.querySelectorAll('#kBody .opt')].map(o => [...o.querySelectorAll('span')].map(T).join(' | ') + (o.querySelector('input').checked ? ' *' : '') + (o.classList.contains('on') ? ' on' : '')),
+      big: T(el('.kbig')), why: T(el('#kBody details p')), rec: [...document.querySelectorAll('.rmain')].map(T), note: seen('#noteCard') ? el('#note').textContent : '', kidney: seen('#kCard'),
+      focus: document.activeElement.matches('[data-cw]') ? document.activeElement.value : document.activeElement.tagName, edit: STATE.items.map(i => i.edit), state: JSON.stringify(STATE), open: document.querySelectorAll('details[open]').length };
+  })()`);
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b), opt = v => `#kBody .opt:has([value="${v}"])`;
+  const T51 = 'น้ำหนักจริง 51.0 kg ได้ CrCl 27.1 | แนะนำ Nebraska 2026', I51 = 'IBW 61.4 kg ได้ CrCl 32.6 | Winter 2012';
+  const isT = s => same(s.opts, [`${T51} * on`, I51]) && s.big === '27.1mL/min ใช้ น้ำหนักจริง 51.0 kg' && same(s.rec, ['1,000 mg IV q 24 hr']) && s.note.includes('CrCl 27.1 mL/min (Cockcroft-Gault ใช้ TBW 51.0 kg)') && s.note.includes('\n    - เดิมแพทย์สั่งใช้ Ceftazidime 1,000 mg IV q 8 hr ขนาดสูงกว่าที่แนะนำตามการทำงานของไต\n    - แนะนำปรับเป็น Ceftazidime 1,000 mg IV q 24 hr (เริ่มด้วย loading 1,000 mg ได้)\n');
+  const isI = s => same(s.opts, [T51, `${I51} * on`]) && s.big === '32.6mL/min ใช้ IBW 61.4 kg' && same(s.rec, ['1,000 mg IV q 12 hr']) && s.note.includes('CrCl 32.6 mL/min (Cockcroft-Gault ใช้ IBW 61.4 kg)') && s.note.includes('\n    - เดิมแพทย์สั่งใช้ Ceftazidime 1,000 mg IV q 8 hr ขนาดสูงกว่าที่แนะนำตามการทำงานของไต\n    - แนะนำปรับเป็น Ceftazidime 1,000 mg IV q 12 hr (เริ่มด้วย loading 1,000 mg ได้)\n');
+  const person = (o = {}) => { const p = Object.assign({ sex: 'M', age: 75, height: 165, weight: 51, scr: 1.7 }, o); return ev(`__t.click('button[data-sex="${p.sex}"]'); __t.type('#age', '${p.age}'); __t.type('#height', '${p.height}'); __t.type('#weight', '${p.weight}'); __t.type('#scr', '${p.scr}'); __t.pick('[data-f="drug"]', 'ceftazidime'); true`); };
+  const fresh = async (width = 390) => { await load(width); await ev("document.getElementById('ck-loader')?.remove()"); await person(); };
+  let s;
+  // ทางที่แนะนำ กดเลือก IBW กดกลับ (เมาส์จริง) ค่าไต ขนาดยา note เปลี่ยนตามทุกครั้ง
+  await fresh(); s = await cst(); cok(isT(s) && s.title === 'น้ำหนักจริงน้อยกว่า IBW เลือกน้ำหนักในสูตร' && s.why.includes('แต่น้ำหนักจริงน้อยกว่า IBW แนะนำน้ำหนักจริง (Nebraska 2026, Wake Forest 2025)'), 'เริ่มที่น้ำหนักจริง', s);
+  await realClick(opt('IBW')); s = await cst(); const single = s; cok(isI(s) && s.focus === 'BODY', 'กดเลือก IBW ครั้งเดียว ไม่มีกรอบโฟกัสค้าง', s);
+  await realClick(opt('IBW')); s = await cst(); cok(isI(s), 'กด IBW ซ้ำ ไม่เปลี่ยน', s);
+  await realClick(opt('TBW')); s = await cst(); cok(isT(s), 'กดกลับน้ำหนักจริง', s);
+  await realClick(opt('IBW'), 2); s = await cst(); cok(isI(s) && s.state === single.state && s.open === single.open, 'ดับเบิลคลิกเท่ากดครั้งเดียว', s);
+  // ขอบน้ำหนักสองด้าน
+  for (const [w, box] of [['50.2', false], ['50.3', true], ['61.3', true], ['61.4', false], ['61.5', false], ['68', false], ['80', false]]) {
+    await realType('#weight', w); s = await cst(); const k = E.kidney({ sex: 'M', age: 75, height: 165, scr: 1.7, dial: 'none', weight: Number(w) });
+    cok(s.opts.length === (box ? 2 : 0) && s.big.startsWith(`${k.crcl.toFixed(1)}mL/min`) && s.big.includes(k.key === 'TBW' ? 'น้ำหนักจริง' : k.key), `${w} kg ${box ? 'ต้องมี' : 'ต้องไม่มี'}ตัวเลือก`, s);
+  }
+  // อายุกับ SCr ไม่ใช่ตัวผู้ป่วยในสูตรน้ำหนัก ทางที่เลือกยังอยู่ แม้ผ่านการรอยืนยัน SCr
+  await fresh(); await realClick(opt('IBW')); await realType('#age', '76'); await realType('#scr', '1.8'); s = await cst(); cok(s.opts[1].endsWith('* on') && s.big.includes('IBW 61.4'), 'แก้อายุและ SCr ยังเป็น IBW', s);
+  await realType('#scr', '15'); s = await cst(); cok(!s.kidney && !s.note, 'ระหว่างรอยืนยัน SCr ไม่มีผล', s);
+  await realClick('#scrOk'); s = await cst(); cok(s.kidney && s.opts[1].endsWith('* on'), 'ยืนยัน SCr แล้วยังเป็น IBW', s);
+  await realType('#scr', '1.7'); await realType('#age', '75'); s = await cst(); cok(isI(s), 'กลับค่าเดิม ยังเป็น IBW', s);
+  await realClick('#addDrug'); s = await cst(); cok(s.opts[1].endsWith('* on') && s.rec.length === 2, 'เพิ่มยา ยังเป็น IBW', s);
+  // แก้น้ำหนัก ส่วนสูง เพศ การฟอกไต กลับทางที่แนะนำ และไม่จำทางเดิมเมื่อกลับเลขเดิม
+  for (const [name, away, back] of [
+    ['น้ำหนัก', () => realType('#weight', '52'), () => realType('#weight', '51')], ['ส่วนสูง', () => realType('#height', '166'), () => realType('#height', '165')],
+    ['เพศ', () => realClick('button[data-sex="F"]'), () => realClick('button[data-sex="M"]')], ...['HD', 'CAPD', 'APD'].map(d => [d, () => realClick(`button[data-dial="${d}"]`), () => realClick('button[data-dial="none"]')]),
+  ]) {
+    await fresh(); await realClick(opt('IBW')); await away(); s = await cst();
+    cok(['HD', 'CAPD', 'APD'].includes(name) ? !s.opts.length && s.kidney && s.note : s.opts.length === 2 && s.opts[0].endsWith('* on'), `แก้${name} กลับทางที่แนะนำ`, s);
+    await back(); s = await cst(); cok(isT(s), `แก้${name}กลับค่าเดิม ต้องเป็นทางที่แนะนำ`, s);
+  }
+  // ตัวอย่าง (เป็นคนกลุ่มนี้พอดี) และล้างข้อมูล ไม่ค้างทางของคนก่อน
+  await realClick('#example'); s = await cst(); const example = s; cok(s.opts[0] === 'น้ำหนักจริง 55.0 kg ได้ CrCl 24.7 | แนะนำ Nebraska 2026 * on' && s.opts[1] === 'IBW 56.9 kg ได้ CrCl 25.6 | Winter 2012', 'ตัวอย่าง', s);
+  await realClick(opt('IBW')); s = await cst(); cok(s.big.startsWith('25.6'), 'ตัวอย่าง เลือก IBW', s);
+  await realClick('#example'); s = await cst(); cok(same([s.opts, s.big, s.note], [example.opts, example.big, example.note]), 'กดตัวอย่างซ้ำ กลับทางที่แนะนำ', s);
+  await fresh(); await realClick(opt('IBW')); await realClick('#clear'); await sleep(600); await realClick('#clear'); s = await cst(); cok(!s.kidney && !s.note, 'ล้างข้อมูล', s);
+  await person(); s = await cst(); cok(isT(s), 'คนถัดไปตัวเท่ากันหลังล้างข้อมูล เริ่มที่ทางแนะนำ', s);
+  // แก้ขนาดใน note เองแล้วเปลี่ยนน้ำหนักในสูตร ขนาดที่แก้ไว้ต้องไม่ค้าง
+  await fresh(); await ev(`document.querySelector('details[data-edit]').open = true`); await realType('[data-f="ed"]', '750'); s = await cst(); cok(s.note.includes('750 mg') && s.edit[0], 'แก้ขนาดเป็น 750', s);
+  await realClick(opt('IBW')); s = await cst(); cok(isI(s) && same(s.edit, [null]) && !s.note.includes('750'), 'เปลี่ยนน้ำหนักในสูตรแล้ว ขนาดที่แก้ไว้หาย', s);
+  // แป้นพิมพ์: Tab ไปที่ตัวเลือก ลูกศรเปลี่ยนทาง โฟกัสไม่หลุด แล้ว Tab ต่อไปได้
+  await fresh(); await realType('#scr', '1.7'); let tabs = 0; while (tabs < 20 && !(await ev(`document.activeElement.matches('[data-cw]')`))) { await realKey('Tab'); tabs++; }
+  s = await cst(); cok(tabs < 20 && s.focus === 'TBW' && isT(s), 'Tab ไปที่ตัวเลือก', { tabs, ...s });
+  await realKey('ArrowDown'); s = await cst(); cok(isI(s) && s.focus === 'IBW', 'ลูกศรลง เลือก IBW', s);
+  await realKey('ArrowUp'); s = await cst(); cok(isT(s) && s.focus === 'TBW', 'ลูกศรขึ้น กลับน้ำหนักจริง', s);
+  await realKey('Tab'); s = await cst(); cok(s.focus === 'SUMMARY' && isT(s), 'Tab ต่อไปได้', s);
+  await realClick(opt('IBW')); s = await cst(); cok(isI(s) && s.focus === 'BODY', 'ใช้แป้นแล้วคลิกเมาส์ ไม่มีกรอบโฟกัสค้าง', s);
+  // สถิติ: ส่งครั้งเดียวด้วยทางสุดท้าย บอกแค่ชนิดน้ำหนัก ไม่มีช่องใหม่ ไม่มีตัวเลขน้ำหนัก
+  await fresh(); await ev(`window.__sent = []; logSend = (kind, d) => __sent.push(d); { const wait = window.setTimeout; window.setTimeout = (f, ms, ...a) => wait(f, ms === 8000 ? 1000 : ms, ...a); } true`);
+  await realClick(opt('IBW')); await realClick(opt('TBW')); await realClick(opt('IBW')); await sleep(1400); const sent = await ev('__sent');
+  cok(sent.length === 1 && sent[0].wkey === 'IBW' && sent[0].crcl === 32.6 && same(Object.keys(sent[0]).sort(), ['choices', 'crcl', 'crclNorm', 'dial', 'drug', 'edited', 'event', 'example', 'flags', 'nDrugs', 'ordered', 'rec', 'status', 'usual', 'wkey']) && !/61\.4|51/.test(JSON.stringify(sent)), 'สถิติ', sent);
+  // หน้าตา: ปุ่มสูงพอให้นิ้วกด ตัวหนังสือไม่เล็กกว่า 13 px ค่าไตกับเลขไม่หักคนละบรรทัด ไม่ล้นจอ
+  // คำขึ้นต้น "เดิมแพทย์สั่งใช้" กับ "แนะนำปรับเป็น" กว้างต่างกันไม่เกิน 0.3 เท่าของขนาดตัวอักษรใน 13 ฟอนต์ที่วัด (Tahoma ต่างมากสุด) จึงยอมให้ชื่อยาเหลื่อมได้ 4 px
+  let gap = 0;
+  for (const width of [300, 320, 360, 390, 561, 768, 1280]) for (const v of ['TBW', 'IBW']) {
+    await fresh(width); await realClick(opt(v));
+    const r = await ev(`(() => { const o = [...document.querySelectorAll('#kBody .opt')], els = [...document.querySelectorAll('#kBody .choice *')].filter(e => e.tagName !== 'INPUT'); return { h: o.map(x => Math.round(x.getBoundingClientRect().height)), font: Math.min(...els.map(e => parseFloat(getComputedStyle(e).fontSize))),
+      lines: o.map(x => new Set([...x.querySelector('span').getClientRects()].map(b => Math.round(b.top))).size), cut: ${CUT}('#kBody .choice'), over: ${OVERFLOW},
+      left: ['Ceftazidime', '1,000', 'IV'].map(w => { const n = document.querySelector('#note').firstChild; return ['    - เดิมแพทย์สั่งใช้ ', '    - แนะนำปรับเป็น '].map(lead => { const i = n.data.indexOf(lead); if (i < 0) return null; const a = n.data.indexOf(w, i), g = document.createRange(); g.setStart(n, a); g.setEnd(n, a + w.length); return Math.round(g.getBoundingClientRect().left * 10) / 10; }); }) }; })()`);
+    gap = Math.max(gap, ...r.left.map(x => Math.abs(x[0] - x[1]))); cok(r.left.every(x => x[0] !== null && x[1] !== null && Math.abs(x[0] - x[1]) <= 4), `note ชื่อยาและขนาดสองบรรทัดตรงกัน ${v} จอ ${width}`, r.left);
+    cok(r.h.length === 2 && r.h.every(h => h >= 44) && r.font >= 13 && !r.cut.length && !r.over.length, `หน้าตา ${v} จอ ${width}`, r);
+    if ([390, 1280].includes(width)) await shot(`cw-${v}-${width}.png`, width);
+  }
+  console.log(`น้ำหนักในสูตร ${n} ข้อ ไม่ผ่าน ${nBad} ชื่อยาสองบรรทัดเหลื่อมมากสุด ${gap.toFixed(1)} px`);
+}
+
 // ยา 2 ตัวที่เพิ่ม 2027-01-02: หน่วยบนช่องกรอก ค่าที่ลดมาแล้ว กรอกผิดหน่วย และเมนูยาครบ
-{
+if (PART === 'ยาใหม่') {
   let n = 0, nBad = 0;
   const dok = (cond, msg, got) => { n++; if (!cond) { nBad++; fail(`ยาใหม่: ${msg}`, got); } };
   const open = async (drug, width = 390) => {
     await load(width); await ev("document.getElementById('ck-loader')?.remove()");
-    await ev(`__t.click('button[data-sex="M"]'); __t.type('#age', '72'); __t.type('#height', '160'); __t.type('#weight', '55'); __t.type('#scr', '2.1'); __t.pick('[data-f="drug"]', '${drug}'); true`);
+    await ev(`__t.click('button[data-sex="M"]'); __t.type('#age', '72'); __t.type('#height', '160'); __t.type('#weight', '57'); __t.type('#scr', '2.1'); __t.pick('[data-f="drug"]', '${drug}'); true`);
   };
   const look = () => ev(`(() => { const c = document.querySelector('[data-card]'), q = s => c.querySelector(s), T = e => e ? e.textContent.replace(/\\s+/g, ' ').trim() : ''; return {
     od: T(q('label[for^="od"]')), val: q('[data-f="od"]').value, std: [...c.querySelectorAll('button[data-std]')].map(b => T(b) + (b.getAttribute('aria-pressed') === 'true' ? ' *' : '')), ud: !!q('[data-f="ud"]'),
@@ -425,7 +534,7 @@ if (stat.note < checked || stat.rec + stat.nodata < checked) { bad++; console.lo
   dok(d.menu.length === 9 && d.menu.includes('Meropenem IV') && d.menu.includes('Piperacillin-tazobactam IV'), 'เมนูยามีครบ 9 รายการ', d.menu);
   dok(d.od === 'แพทย์สั่ง (g ต่อครั้ง)' && d.val === '4.5' && !d.ud && JSON.stringify(d.std) === JSON.stringify(['4.5 g q 8 hr *', '4.5 g q 6 hr ปอดอักเสบใน รพ.', '3.375 g q 6 hr']), 'Piperacillin-tazobactam ช่องกรอกเป็น g', d);
   dok(d.rec === '4.5 g IV q 8 hr' && d.basis.includes('หยด 30 นาที') && d.edit === 'ขนาด (g)', 'Piperacillin-tazobactam CrCl 25.6 คงเดิมตาม SmPC', d);
-  await ev(`__t.click('button[data-std="1"]')`); d = await look(); dok(d.rec === '3.375 g IV q 6 hr' && d.note.includes('แนะนำ Piperacillin-tazobactam 3.375 g IV q 6 hr (ช่วง CrCl 20-40 mL/min)'), 'กดขนาดปกติ 4.5 g ทุก 6 ชม.', d);
+  await ev(`__t.click('button[data-std="1"]')`); d = await look(); dok(d.rec === '3.375 g IV q 6 hr' && d.note.includes('\n    - แนะนำปรับเป็น Piperacillin-tazobactam 3.375 g IV q 6 hr (ช่วง CrCl 20-40 mL/min)'), 'กดขนาดปกติ 4.5 g ทุก 6 ชม.', d);
   await realType('[data-f="od"]', '4500'); d = await look(); dok(d.empty.includes('กรัม') && !d.rec && !d.note, 'กรอก 4500 ให้ตรวจหน่วย', d);
   for (const [drug, v, hint] of [['meropenem', '1', 'เป็น mg เช่น 1000'], ['ceftazidime', '2', 'เป็น mg เช่น 1000'], ['acyclovir', '10', 'ไม่ใช่ mg/kg']]) {
     await open(drug); await realType('[data-f="od"]', v); d = await look(); dok(d.empty.includes(hint) && !d.verdict && !d.rec && !d.note, `${drug} กรอก ${v} ให้ตรวจหน่วย`, d);
@@ -444,9 +553,41 @@ if (stat.note < checked || stat.rec + stat.nodata < checked) { bad++; console.lo
   console.log(`ยาใหม่ 2 ตัว ${n} ข้อ ไม่ผ่าน ${nBad}`);
 }
 
+// พิมพ์แล้วกดต่อทันทีด้วยเมาส์จริง: ช่องที่พิมพ์เสียโฟกัสแล้วหน้าคำนวณซ้ำ ปุ่มต้องไม่ถูกแทนที่ระหว่างกดลงกับปล่อย (เจอ 2027-01-02)
+if (PART === 'คลิกแรก') {
+  let n = 0, nBad = 0;
+  const fok = (cond, msg, got) => { n++; if (!cond) { nBad++; fail(`คลิกแรก: ${msg}`, got); } };
+  const start = async (drug, w = 57) => { await load(390); await ev("document.getElementById('ck-loader')?.remove()"); await ev(`__t.click('button[data-sex="M"]'); __t.type('#age', '72'); __t.type('#height', '160'); __t.type('#weight', '${w}'); __t.type('#scr', '2.0'); __t.pick('[data-f="drug"]', '${drug}'); true`); };
+  const open = sel => ev(`document.querySelector(${JSON.stringify(sel)}).closest('details').open`), on = sel => ev(`!!document.querySelector(${JSON.stringify(sel)})?.checked`);
+  const unfold = async () => { await realClick(fold); for (let i = 0; i < 40 && !await ev('!!STATE.items[0].editOpen'); i++) await sleep(25); }; // toggle มาหลังการกดเล็กน้อย
+  const od = '[data-f="od"]', ed = '[data-f="ed"]', eq = '[data-f="eq"]', lower = '[data-choice="row"][value="lower"]', lowerOpt = '[data-result] .opt:has([value="lower"])', fold = 'details[data-edit] summary', why = '#kBody details summary';
+  await start('meropenem'); await realType('#scr', '2.1'); await realClick(lowerOpt); fok(await on(lower), 'พิมพ์ SCr แล้วกดตัวเลือกของยา');
+  await start('meropenem'); await realType('#scr', '2.1'); await realType(od, '500'); await realClick(lowerOpt); fok(await on(lower), 'พิมพ์ขนาดที่สั่งแล้วกดตัวเลือกของยา');
+  await start('ceftazidime'); await realType(od, '2000'); await realClick(fold); fok(await open(fold), 'พิมพ์ขนาดที่สั่งแล้วเปิดช่องแก้ขนาด');
+  await start('ceftazidime'); await realType('#scr', '2.1'); await realClick(why); fok(await open(why), 'พิมพ์ SCr แล้วเปิดค่าอื่นและที่มา');
+  await start('ceftazidime', 55); await realType('#scr', '2.1'); await realClick('#kBody .opt:has([value="IBW"])'); fok(await on('#kBody [data-cw][value="IBW"]'), 'พิมพ์ SCr แล้วเลือก IBW');
+  await start('ceftazidime', 54); await realType('#weight', '55'); await realClick('#kBody .opt:has([value="IBW"])'); fok(await on('#kBody [data-cw][value="IBW"]'), 'พิมพ์น้ำหนักแล้วเลือก IBW');
+  // แป้นลูกศรบนตัวเลือกของยา เลือกแล้วโฟกัสไม่หลุด กดต่อได้
+  await start('meropenem'); await realType('#scr', '2.1'); for (let i = 0; i < 20 && !await ev(`document.activeElement.matches('[data-choice]')`); i++) await realKey('Tab');
+  const at = () => ev(`document.activeElement.value + ' ' + document.activeElement.checked`);
+  await realKey('ArrowDown'); const k1 = [await on(lower), await at()]; await realKey('ArrowUp'); const k2 = [await on(lower), await at()];
+  fok(JSON.stringify([k1, k2]) === JSON.stringify([[true, 'lower true'], [false, 'upper true']]), 'ลูกศรบนตัวเลือกของยา', { k1, k2 });
+  // ช่องแก้ขนาด: พิมพ์ค่าที่ใช้ไม่ได้แล้วออกจากช่อง ช่องต้องกลับเป็นค่าที่แนะนำ ตรงกับผลและ note
+  const edit = () => ev(`({ ed: document.querySelector('${ed}').value, eq: document.querySelector('${eq}').value, rec: document.querySelector('.rmain').dataset.full, note: document.querySelector('#note').textContent.split('\\n').find(l => l.includes('แนะนำปรับเป็น')) })`);
+  for (const bad0 of ['', '0']) {
+    await start('ceftazidime'); await unfold(); const a = await edit(); await realType(ed, bad0); await realKey('Tab'); const b = await edit();
+    fok(a.ed === '1000' && a.eq === '24' && JSON.stringify(a) === JSON.stringify(b), `แก้ขนาดเป็น "${bad0}" แล้วออกจากช่อง`, { a, b });
+    await realType(ed, bad0); await realKey('Tab'); const b2 = await edit(); fok(JSON.stringify(a) === JSON.stringify(b2), `แก้ขนาดเป็น "${bad0}" ซ้ำอีกรอบ`, { a, b2 }); // รอบแรกวาดใหม่เพราะช่องเพิ่งเปิด รอบสองจับว่าช่องค้าง
+    await realType(ed, bad0); await ev(`__t.pick('${eq}', '12')`); const c = await edit(); fok(JSON.stringify(a) === JSON.stringify(c), `แก้ขนาดเป็น "${bad0}" แล้วเปลี่ยนช่วงห่าง`, { a, c });
+  }
+  await start('ceftazidime'); await unfold(); await realType(ed, '750'); await realKey('Tab'); const e = await edit(); fok(e.ed === '750' && e.rec.includes('750 mg') && e.note.includes('750 mg'), 'แก้ขนาดเป็น 750', e);
+  await realClick('[data-reset]'); const r = await edit(); fok(r.ed === '1000' && r.note.includes('1,000 mg') && await open(fold), 'กดใช้ค่าที่แนะนำ', r);
+  console.log(`คลิกแรกหลังพิมพ์ ${n} ข้อ ไม่ผ่าน ${nBad}`);
+}
+
 // ล้นจอ: ทุกความกว้าง ทั้งตัวอย่างไม่ฟอก และ HD ที่มีตัวเลือก
 let overflow = 0;
-for (const width of [300, 320, 360, 390, 430, 768, 1024, 1280]) {
+if (PART === 'ล้นจอ') for (const width of [300, 320, 360, 390, 430, 768, 1024, 1280]) {
   for (const q of ['?example=1', '?example=1&hd']) {
     await load(width, 900, q.split('&')[0]);
     if (q.includes('hd')) { await ev(`__t.click('button[data-dial="HD"]')`); await ev(`__t.type('#weight', '76.8')`); }
@@ -455,9 +596,9 @@ for (const width of [300, 320, 360, 390, 430, 768, 1024, 1280]) {
     if ([390, 1280].includes(width)) await shot(`${q.includes('hd') ? 'hd' : 'example'}-${width}.png`, width);
   }
 }
-console.log(`ตรวจล้นจอ 8 ความกว้าง x 2 หน้า เจอ ${overflow}`);
+if (PART === 'ล้นจอ') console.log(`ตรวจล้นจอ 8 ความกว้าง x 2 หน้า เจอ ${overflow}`);
 if (pageErrors.length) console.log('error ในหน้า', pageErrors.slice(0, 5));
-chrome.kill();
-const ok = !bad && !overflow && !pageErrors.length && checked === N;
+await stopChrome();
+const ok = !bad && !overflow && !pageErrors.length && checked === mine.length;
 console.log(ok ? 'ผ่าน' : 'ล้ม');
 process.exit(ok ? 0 : 1);

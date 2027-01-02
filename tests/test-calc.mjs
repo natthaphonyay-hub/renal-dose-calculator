@@ -19,19 +19,56 @@ eq('น้ำหนักที่ต้องยืนยัน', [20, 29.9, 30
 eq('SCr ที่ต้องยืนยัน', ['0.2', '0.39', '0.4', '0.8', '0.80', '1.5', '8', '9.99', '00.8', '10', '20', '08', '010', ' 08 '].map(s => E.scrUnusual(Number(s), s)),
   [true, true, false, false, false, false, false, false, false, true, true, true, true, true]);
 
-// 9.1 ค่าไต 6 คน
+// 9.1 ค่าไต 8 คน
 const people = {
-  A: [P('M', 72, 55, 160, 2.1), [56.9, 56.1, 21.5, 'IBW', 25.6, 24.7, 25.6, 25.2, 1.56, 28.3]],
+  A: [P('M', 72, 55, 160, 2.1), [56.9, 56.1, 21.5, 'TBW', 24.7, 24.7, 25.6, 25.2, 1.56, 27.4]],
   B: [P('F', 80, 42, 148, 0.6), [41.5, 41.7, 19.2, 'IBW', 49.0, 49.6, 49.0, 49.2, 1.31, 64.5]],
   C: [P('M', 50, 110, 170, 1.8), [65.9, 83.6, 38.1, 'AdjBW', 58.0, 76.4, 45.8, 58.0, 2.28, 44.0]],
   D: [P('F', 45, 48, 155, 0.7), [47.9, 47.9, 20.0, 'IBW', 76.7, 76.9, 76.7, 76.8, 1.44, 92.3]],
   E: [P('M', 65, 44, 168, 1.3), [64.1, 56.1, 15.6, 'TBW', 35.3, 35.3, 51.4, 44.9, 1.43, 42.6]],
   F: [P('M', 65, 44, 168, 1.5), [64.1, 56.1, 15.6, 'TBW', 30.6, 30.6, 44.5, 38.9, 1.43, 36.9]],
+  G: [P('M', 75, 51, 165, 1.7), [61.4, 57.2, 18.7, 'TBW', 27.1, 27.1, 32.6, 30.4, 1.53, 30.6]],
+  H: [P('M', 72, 57, 160, 2.1), [56.9, 56.9, 22.3, 'IBW', 25.6, 25.6, 25.6, 25.6, 1.59, 27.8]],
 };
 const K = {};
 for (const [n, [p, w]] of Object.entries(people)) {
   const k = E.kidney(p); K[n] = k;
   eq(`9.1 คน ${n}`, [f1(k.ibw), f1(k.adjbw), f1(k.bmi), k.key, k.crcl, k.variants.TBW, k.variants.IBW, k.variants.AdjBW, Number(k.bsa.toFixed(2)), k.crclNorm], w);
+}
+
+// 4.2 BMI ปกติแต่หนักน้อยกว่า IBW แนะนำน้ำหนักจริง เลือก IBW ได้ (พี่สั่ง 2027-01-02)
+{
+  const k = (sex, w, h, cwPick, dial = 'none') => E.kidney(Object.assign(P(sex, 75, w, h, 1.7, dial), { cwPick })), see = x => [x.key, f1(x.cw), x.crcl, x.light];
+  eq('คน G แนะนำน้ำหนักจริง', see(k('M', 51, 165)), ['TBW', 51, 27.1, true]);
+  eq('คน G เลือก IBW', [see(k('M', 51, 165, 'IBW')), k('M', 51, 165, 'IBW').crclNorm], [['IBW', 61.4, 32.6, true], 36.9]);
+  eq('ตัวเลือกที่ไม่รู้จัก ใช้ทางที่แนะนำ', see(k('M', 51, 165, 'x')), ['TBW', 51, 27.1, true]);
+  // ขอบ BMI 18.5: 50.2 kg ได้ 18.4 (ผอม ไม่มีตัวเลือก แม้ส่ง IBW มา) 50.3 kg ได้ 18.5
+  eq('BMI 18.4 ใช้น้ำหนักจริงทางเดียว', see(k('M', 50.2, 165, 'IBW')), ['TBW', 50.2, 26.7, false]);
+  eq('BMI 18.5 พอดีมีตัวเลือก', [see(k('M', 50.3, 165)), see(k('M', 50.3, 165, 'IBW'))], [['TBW', 50.3, 26.7, true], ['IBW', 61.4, 32.6, true]]);
+  // ขอบ IBW 61.4: เทียบด้วยค่าที่แสดงบนจอ 61.3 น้อยกว่า 61.4 เท่ากันใช้ IBW
+  eq('หนักน้อยกว่า IBW 0.1 kg', see(k('M', 61.3, 165)), ['TBW', 61.3, 32.6, true]);
+  eq('หนักเท่า IBW บนจอ ใช้ IBW ทางเดียว', [see(k('M', 61.4, 165)), see(k('M', 61.5, 165))], [['IBW', 61.4, 32.6, false], ['IBW', 61.4, 32.6, false]]);
+  eq('BMI 25 ขึ้นไปไม่เปลี่ยน', see(k('M', 70, 165, 'IBW')), ['AdjBW', 64.8, 34.4, false]);
+  eq('ผู้หญิงใช้กติกาเดียวกัน', [see(k('F', 46, 155)), see(k('F', 46, 155, 'IBW')), see(k('F', 48, 155))], [['TBW', 46, 20.8, true], ['IBW', 47.9, 21.6, true], ['IBW', 47.9, 21.6, false]]);
+  for (const dial of ['HD', 'CAPD', 'APD']) eq(`${dial} ไม่มีตัวเลือก`, [k('M', 51, 165, 'IBW', dial).light, k('M', 51, 165, 'IBW', dial).crcl], [false, null]);
+  // ไล่ทุกส่วนสูงที่รับ: ค่าไตที่แนะนำไม่สูงกว่าค่าจาก IBW และไม่ลดลงเมื่อน้ำหนักเพิ่ม (กติกาเดิมกระโดดที่ BMI 18.5) BMI 25 ขึ้นไปไม่มีใครหนักน้อยกว่า IBW
+  let over = 0, jump = 0, heavy = 0, n = 0;
+  for (const sex of ['M', 'F']) for (let h = 120; h <= 220; h += 5) {
+    let last = null;
+    for (let w10 = 200; w10 <= 2500; w10 += 1) {
+      const x = E.kidney(P(sex, 75, w10 / 10, h, 1.7)); n++;
+      if (x.bmi >= 18.5 && x.bmi < 25) { if (x.crcl > x.variants.IBW) over++; if (x.light && last && Math.abs(x.crcl - last.crcl) > 0.15) jump++; }
+      if (x.bmi >= 25 && x.w < x.ibw) heavy++;
+      last = x;
+    }
+  }
+  eq(`ไล่ ${n} คน ไม่สูงกว่า IBW ไม่กระโดด`, [over, jump, heavy], [0, 0, 0]);
+  // 9.12 ขนาดยาตามสองทาง และ note ตรงสเปกทุกตัวอักษร
+  for (const [cwPick, lines, q] of [[undefined, ['CrCl 27.1 mL/min (Cockcroft-Gault ใช้ TBW 51.0 kg)', 'แนะนำปรับเป็น Ceftazidime 1,000 mg IV q 24 hr (เริ่มด้วย loading 1,000 mg ได้)'], 24], ['IBW', ['CrCl 32.6 mL/min (Cockcroft-Gault ใช้ IBW 61.4 kg)', 'แนะนำปรับเป็น Ceftazidime 1,000 mg IV q 12 hr (เริ่มด้วย loading 1,000 mg ได้)'], 12]]) {
+    const p = Object.assign(P('M', 75, 51, 165, 1.7), { cwPick }), kk = E.kidney(p), item = it('ceftazidime', 1000, 8, 1000, 8), res = E.drugRec(item, kk);
+    eq(`9.12 ceftazidime ${cwPick || 'น้ำหนักจริง'}`, [res.reg.dose, res.reg.q], [1000, q]);
+    eq(`note 9.12 ${cwPick || 'น้ำหนักจริง'}`, E.buildNote(p, kk, [{ item, res }]).split('\n'), ['Pharmacist note', '    - ประเมินขนาดยาตามการทำงานของไต วันที่ 8 พฤศจิกายน 2569', '        - ชาย อายุ 75 ปี น้ำหนัก 51.0 kg ส่วนสูง 165 cm BMI 18.7', '        - SCr 1.70 mg/dL วันที่ 8 พฤศจิกายน 2569', `        - ${lines[0]}`, '    - เดิมแพทย์สั่งใช้ Ceftazidime 1,000 mg IV q 8 hr ขนาดสูงกว่าที่แนะนำตามการทำงานของไต', `    - ${lines[1]}`, '    - อ้างอิง ฉลากยา Ceftazidime (DailyMed สหรัฐ)']);
+  }
 }
 
 // 9.2 cefazolin คน A
@@ -118,10 +155,10 @@ for (const [w, a, b] of table96) {
   const k = E.kidney(P('M', 80, 60, 165, 2.6));
   const item = it('acyclovir_po', 800, E.FIVE_DAILY, 800, E.FIVE_DAILY);
   const res = E.drugRec(item, k);
-  eq('9.9 ค่าไต', [k.crcl, k.crclNorm], [19.7, 20.5]);
+  eq('9.9 ค่าไต', [k.crcl, k.crclNorm], [19.2, 20.1]);
   eq('9.9 แนะนำ', [res.reg.dose, res.reg.q, res.status, res.choices.length], [800, 8, 'high', 0]);
   const note = E.buildNote(P('M', 80, 60, 165, 2.6), k, [{ item, res }]).split('\n');
-  eq('9.9 note บรรทัดยา', note.slice(-3), ['    - Acyclovir 800 mg oral 5 ครั้งต่อวัน ขนาดสูงกว่าที่แนะนำตามการทำงานของไต', '        - แนะนำ Acyclovir 800 mg oral q 8 hr (ช่วง CrCl 10-25)', '    - อ้างอิง ฉลากยา Acyclovir ชนิดกิน (DailyMed สหรัฐ)']);
+  eq('9.9 note บรรทัดยา', note.slice(-4), ['        - CrCl 19.2 mL/min (Cockcroft-Gault ใช้ TBW 60.0 kg)', '    - เดิมแพทย์สั่งใช้ Acyclovir 800 mg oral 5 ครั้งต่อวัน ขนาดสูงกว่าที่แนะนำตามการทำงานของไต', '    - แนะนำปรับเป็น Acyclovir 800 mg oral q 8 hr (ช่วง CrCl 10-25)', '    - อ้างอิง ฉลากยา Acyclovir ชนิดกิน (DailyMed สหรัฐ)']);
 }
 
 // 9.10 9.11 Meropenem กับ Piperacillin-tazobactam (พี่สั่ง 2027-01-02) ค่าคาดหวังคัดจากตารางฉลากสหรัฐ SmPC อังกฤษ และสเปก 6.5.1 6.5.2
@@ -188,13 +225,13 @@ for (const [w, a, b] of table96) {
   eq('acyclovir ขนาดปกติเป็น mg/kg พิมพ์ 5 ได้', E.drugRec(it('acyclovir', 5, 8, 250, 8), KK(60)).ok, true);
 
   // note ตรงกับตัวอย่างในสเปก 9.10 9.11 ทุกตัวอักษร
-  const p = P('M', 72, 55, 160, 2.1), head = ['Pharmacist note', '    - ประเมินขนาดยาตามการทำงานของไต วันที่ 8 พฤศจิกายน 2569', '        - ชาย อายุ 72 ปี น้ำหนัก 55.0 kg ส่วนสูง 160 cm BMI 21.5', '        - SCr 2.10 mg/dL วันที่ 8 พฤศจิกายน 2569', '        - CrCl 25.6 mL/min (Cockcroft-Gault ใช้ IBW 56.9 kg)'];
+  const p = P('M', 72, 57, 160, 2.1), head = ['Pharmacist note', '    - ประเมินขนาดยาตามการทำงานของไต วันที่ 8 พฤศจิกายน 2569', '        - ชาย อายุ 72 ปี น้ำหนัก 57.0 kg ส่วนสูง 160 cm BMI 22.3', '        - SCr 2.10 mg/dL วันที่ 8 พฤศจิกายน 2569', '        - CrCl 25.6 mL/min (Cockcroft-Gault ใช้ IBW 56.9 kg)'];
   let item = it('meropenem', 1000, 8, 1000, 8);
-  eq('note 9.10', E.buildNote(p, K.A, [{ item, res: E.drugRec(item, K.A) }]).split('\n'), [...head, '    - Meropenem 1,000 mg IV q 8 hr ขนาดสูงกว่าที่แนะนำตามการทำงานของไต', '        - แนะนำ Meropenem 1,000 mg IV q 12 hr (CrCl อยู่ขอบช่วง เลือกแถว CrCl 26-50 mL/min)', '    - อ้างอิง ฉลากยา Meropenem (DailyMed สหรัฐ), SmPC Meropenem (emc อังกฤษ)']);
+  eq('note 9.10', E.buildNote(p, K.H, [{ item, res: E.drugRec(item, K.H) }]).split('\n'), [...head, '    - เดิมแพทย์สั่งใช้ Meropenem 1,000 mg IV q 8 hr ขนาดสูงกว่าที่แนะนำตามการทำงานของไต', '    - แนะนำปรับเป็น Meropenem 1,000 mg IV q 12 hr (CrCl อยู่ขอบช่วง เลือกแถว CrCl 26-50 mL/min)', '    - อ้างอิง ฉลากยา Meropenem (DailyMed สหรัฐ), SmPC Meropenem (emc อังกฤษ)']);
   item = it('piptazo', 4.5, 6, 4.5, 6);
-  eq('note 9.11', E.buildNote(p, K.A, [{ item, res: E.drugRec(item, K.A) }]).split('\n'), [...head, '    - Piperacillin-tazobactam 4.5 g IV q 6 hr ขนาดสูงกว่าที่แนะนำตามการทำงานของไต', '        - แนะนำ Piperacillin-tazobactam 3.375 g IV q 6 hr (ช่วง CrCl 20-40 mL/min)', '    - อ้างอิง ฉลากยา Piperacillin-tazobactam (DailyMed สหรัฐ)']);
+  eq('note 9.11', E.buildNote(p, K.H, [{ item, res: E.drugRec(item, K.H) }]).split('\n'), [...head, '    - เดิมแพทย์สั่งใช้ Piperacillin-tazobactam 4.5 g IV q 6 hr ขนาดสูงกว่าที่แนะนำตามการทำงานของไต', '    - แนะนำปรับเป็น Piperacillin-tazobactam 3.375 g IV q 6 hr (ช่วง CrCl 20-40 mL/min)', '    - อ้างอิง ฉลากยา Piperacillin-tazobactam (DailyMed สหรัฐ)']);
   item = it('meropenem', 1000, 8, 1000, 8); const cap = P('F', 55, 52, 155, NaN, 'CAPD'), kc = E.kidney(cap);
-  eq('note meropenem CAPD', E.buildNote(cap, kc, [{ item, res: E.drugRec(item, kc) }]).split('\n').slice(-3), ['    - Meropenem 1,000 mg IV q 8 hr ควรปรับขนาดสำหรับผู้ป่วยล้างไตทางช่องท้อง', '        - แนะนำ Meropenem 500 mg IV q 24 hr (ครึ่งขนาดปกติ)', '    - อ้างอิง Nebraska Medicine renal dosage adjustment guideline 2026']);
+  eq('note meropenem CAPD', E.buildNote(cap, kc, [{ item, res: E.drugRec(item, kc) }]).split('\n').slice(-3), ['    - เดิมแพทย์สั่งใช้ Meropenem 1,000 mg IV q 8 hr ควรปรับขนาดสำหรับผู้ป่วยล้างไตทางช่องท้อง', '    - แนะนำปรับเป็น Meropenem 500 mg IV q 24 hr (ครึ่งขนาดปกติ)', '    - อ้างอิง Nebraska Medicine renal dosage adjustment guideline 2026']);
 }
 
 // 9.7 CAPD
@@ -213,11 +250,11 @@ eq('9.8 ceftriaxone 4 g ไตเสื่อมรุนแรง', [r.flags.le
 r = E.drugRec(it('ceftriaxone', 2000, 8, 2000, 8), K.D);
 eq('ceftriaxone เกิน 4 g ป้ายแดง', r.flags.map(f => f.color), ['red']);
 r = E.drugRec(Object.assign(it('ceftriaxone', 2000, 12, 2000, 12), { liver: true }), K.A);
-eq('ceftriaxone ตับผิดปกติ CrCl 25.6', [r.reg.dose, r.reg.q, r.status], [2000, 24, 'high']);
+eq('ceftriaxone ตับผิดปกติ CrCl 24.7', [r.reg.dose, r.reg.q, r.status], [2000, 24, 'high']);
 r = E.drugRec(Object.assign(it('ceftriaxone', 2000, 12, 2000, 12), { liver: true }), K.D);
 eq('ceftriaxone ตับผิดปกติ CrCl 76.7 ไม่ปรับ', [r.reg.dose, r.reg.q, r.status], [2000, 12, 'ok']);
 r = E.drugRec(it('amoxclav_po', 875, 12, 875, 12), K.A);
-eq('9.8 amoxicillin-clavulanate กิน 875 CrCl 25.6', [r.reg.dose, r.reg.q, r.flags.map(f => f.color), r.status], [500, 12, ['yellow'], 'high']);
+eq('9.8 amoxicillin-clavulanate กิน 875 CrCl 24.7', [r.reg.dose, r.reg.q, r.flags.map(f => f.color), r.status], [500, 12, ['yellow'], 'high']);
 
 // ขอบช่วงทุกแบบ (ค่าที่จัดแถวคือค่าที่ปัดแล้ว)
 const cls = (x, rows) => { const c = E.classify(x, rows); return [c.kind, c.rows.map(z => z.id)]; };
@@ -262,7 +299,7 @@ eq('SCr 0.1 นอกช่วง', E.kidney(P('M', 40, 60, 170, 0.1)).ok, false
 eq('ส่วนสูง 119 นอกช่วง', E.kidney(P('M', 40, 60, 119, 1)).ok, false);
 
 // note ทุกยา ทุกการฟอก ต้องเป็น ASCII กับไทยเท่านั้น และไม่มีคำว่า undefined NaN
-let notes = 0;
+let notes = 0, one = 0, two = 0;
 for (const dial of ['none', 'HD', 'CAPD', 'APD']) {
   for (const who of [P('M', 72, 55, 160, 2.1, dial), P('F', 50, 110, 160, 0.9, dial), P('F', 80, 42, 148, 0.6, dial)]) {
     const k = E.kidney(who);
@@ -273,6 +310,15 @@ for (const dial of ['none', 'HD', 'CAPD', 'APD']) {
     });
     const note = E.buildNote(who, k, rows);
     notes++;
+    // ยาที่ต้องปรับขึ้น 2 บรรทัดติดกัน "เดิมแพทย์สั่งใช้" กับ "แนะนำปรับเป็น" แล้วตามด้วยชื่อยา (พี่กำหนดคำ 2027-01-02) ยาที่ไม่ต้องปรับหรือไม่มีข้อมูลมีบรรทัดเดียว ไม่มีคำขึ้นต้น
+    const nl = note.split('\n');
+    for (const { item, res } of rows) {
+      if (!res.ok) continue;
+      const D = E.DRUGS[item.drug], order = `${D.name} ${E.doseStr(item.drug, item.ordered.d)} ${D.route} ${E.qTxt(item.ordered.q)} ${res.statusText}`;
+      if (res.nodata || res.status === 'ok') { one++; eq(`note ${dial} ${item.drug} บรรทัดเดียว`, [nl.filter(l => l === `    - ${order}`).length, nl.filter(l => l.startsWith('    - ') && l.includes(`${D.name} ${E.doseStr(item.drug, item.ordered.d)} ${D.route}`)).length], [1, 1]); continue; }
+      two++; const at = nl.indexOf(`    - เดิมแพทย์สั่งใช้ ${order}`), to = `    - แนะนำปรับเป็น ${E.regText(item.drug, res.reg)}`;
+      eq(`note ${dial} ${item.drug} สองบรรทัด`, [at > 0, nl[at + 1] === to || !!nl[at + 1]?.startsWith(`${to} (`), to.startsWith(`    - แนะนำปรับเป็น ${D.name} `)], [true, true, true]);
+    }
     if (!SAFE.test(note) || BAD.test(note)) { fail++; console.log(`note ผิด (${dial})\n${note}`); } else pass++;
     for (const line of note.split('\n')) {
       if (!(line === 'Pharmacist note' || /^ {4}- \S/.test(line) || /^ {8}- \S/.test(line))) { fail++; console.log(`บรรทัด note ผิดรูปแบบ: ${line}`); }
@@ -290,12 +336,12 @@ for (const dial of ['none', 'HD', 'CAPD', 'APD']) {
     '    - ประเมินขนาดยาตามการทำงานของไต วันที่ 8 พฤศจิกายน 2569',
     '        - ชาย อายุ 72 ปี น้ำหนัก 55.0 kg ส่วนสูง 160 cm BMI 21.5',
     '        - SCr 2.10 mg/dL วันที่ 8 พฤศจิกายน 2569',
-    '        - CrCl 25.6 mL/min (Cockcroft-Gault ใช้ IBW 56.9 kg)',
-    '    - Cefazolin 1,000 mg IV q 8 hr ขนาดสูงกว่าที่แนะนำตามการทำงานของไต',
-    '        - แนะนำ Cefazolin 500 mg IV q 12 hr (ครึ่งขนาดปกติ ช่วง CrCl 11-34 mL/min หลัง loading dose)',
+    '        - CrCl 24.7 mL/min (Cockcroft-Gault ใช้ TBW 55.0 kg)',
+    '    - เดิมแพทย์สั่งใช้ Cefazolin 1,000 mg IV q 8 hr ขนาดสูงกว่าที่แนะนำตามการทำงานของไต',
+    '    - แนะนำปรับเป็น Cefazolin 500 mg IV q 12 hr (ครึ่งขนาดปกติ ช่วง CrCl 11-34 mL/min หลัง loading dose)',
     '    - อ้างอิง ฉลากยา Cefazolin (DailyMed สหรัฐ), SmPC Cefazolin (emc อังกฤษ)',
   ].join('\n'));
 }
 
-console.log(`ผ่าน ${pass} ไม่ตรง ${fail} (note ${notes} ชุด)`);
+console.log(`ผ่าน ${pass} ไม่ตรง ${fail} (note ${notes} ชุด ยาที่ต้องปรับ ${two} ไม่ต้องปรับหรือไม่มีข้อมูล ${one})`);
 process.exit(fail ? 1 : 0);

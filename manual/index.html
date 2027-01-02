@@ -33,6 +33,7 @@
   .lead { font-size: 12pt; color: var(--ink-2); }
   .link { font: 600 10pt 'JetBrains Mono', monospace; color: var(--ink); word-break: break-all; }
   .row { display: grid; grid-template-columns: 62mm 1fr; gap: 6mm; align-items: start; margin-bottom: 6mm; break-inside: avoid; }
+  .tight .row { margin-bottom: 4mm; }
   .row img, .grid2 img { width: 100%; border: 1px solid var(--rule); border-radius: 2mm; display: block; }
   .n { display: inline-flex; width: 6mm; height: 6mm; border-radius: 50%; background: var(--tool); border: 1px solid var(--ink); color: var(--ink); font-weight: 800; font-size: 9pt; align-items: center; justify-content: center; margin-right: 1.5mm; vertical-align: 1px; }
   ul { margin: 0 0 2mm; padding-left: 5mm; }
@@ -129,29 +130,29 @@
   <div class="row"><img src="img/s02-kidney.png" alt="กล่องค่าการทำงานของไต">
     <div><h3><span class="n">2</span>อ่านค่าไต</h3>
       <p>ตัวเลขใหญ่คือ CrCl จากสูตร Cockcroft-Gault หน่วย mL/min ต่อท้ายด้วยน้ำหนักที่ใช้ในสูตร จอเลือกน้ำหนักตาม BMI ให้เอง (น้อยกว่า 18.5 ใช้น้ำหนักจริง, 18.5 ถึงน้อยกว่า 25 ใช้ IBW, 25 ขึ้นไปใช้ AdjBW)</p>
+      <p>ถ้า BMI 18.5 ถึงน้อยกว่า 25 แต่<b>น้ำหนักจริงน้อยกว่า IBW</b> จอขึ้น 2 ทางให้เลือก แนะนำน้ำหนักจริง กดเลือก IBW ได้ ผู้ป่วยในภาพเป็นแบบนี้</p>
       <p>ถ้ามี Acyclovir จอแสดง CrCl ต่อ 1.73 ตร.ม. เพิ่ม เพราะฉลาก Acyclovir ใช้หน่วยนี้</p>
       <p>กดเปิด <b>ค่าอื่นและที่มา</b> เพื่อดู CrCl จากน้ำหนักแบบอื่น BMI IBW AdjBW และพื้นที่ผิวกาย</p>
       <div class="tip">ผู้ป่วยฟอกไต จอไม่คิด CrCl แสดงแค่น้ำหนัก BMI IBW และ AdjBW</div></div></div>
 </section>
 
-<section class="page">
+<section class="page tight">
   <div class="band"><span>Steps 2/2</span><span class="stamp">ทดลองใช้</span></div>
   <h2>ใช้งานใน 5 ขั้น (ต่อ)</h2>
   <div class="row"><img src="img/s03-drug-input.png" alt="การ์ดยา ช่องเลือกยาและขนาดที่แพทย์สั่ง">
     <div><h3><span class="n">3</span>เลือกยาและกรอกขนาดที่แพทย์สั่ง</h3>
       <p>เลือกยา กรอกขนาดต่อครั้งและช่วงห่าง (q 4 ถึง q 48 hr) Amoxicillin-clavulanate กรอกเป็น mg ของ amoxicillin ส่วน Piperacillin-tazobactam กรอกเป็น <b>กรัม</b> ของยารวม (4.5 g คือ 4 g กับ 0.5 g) ยาอื่นกรอกเป็น <b>mg</b> (1 g พิมพ์ 1000) รวม Acyclovir IV ด้วย ไม่ใช่ mg/kg</p>
       <p><b>ขนาดปกติ</b> คือขนาดที่ควรได้ถ้าไตปกติ จอใช้คิดขนาดที่ลดแล้ว และตั้งเท่าที่แพทย์สั่งไว้ก่อน ถ้าแพทย์สั่งขนาดที่ลดมาแล้ว กดเปิดแล้วเลือกหรือกรอกเอง</p>
-      <p>Acyclovir IV เลือกข้อบ่งใช้ 5 mg/kg (เริมผิวหนัง) หรือ 10 mg/kg (สมองอักเสบ งูสวัด)</p>
-      <p>Acyclovir กิน Meropenem และ Piperacillin-tazobactam เลือกขนาดปกติจากปุ่ม 1 ใน 3 แบบ ถ้าแพทย์สั่งขนาดที่ลดมาแล้ว เลือกขนาดก่อนลด</p>
+      <p>Acyclovir IV เลือกข้อบ่งใช้ 5 mg/kg (เริมผิวหนัง) หรือ 10 mg/kg (สมองอักเสบ งูสวัด) ส่วน Acyclovir กิน Meropenem และ Piperacillin-tazobactam เลือกขนาดปกติจากปุ่ม 1 ใน 3 แบบ ถ้าแพทย์สั่งขนาดที่ลดมาแล้ว เลือกขนาดก่อนลด</p>
       <p>Ceftazidime มีช่อง <b>ติดเชื้อรุนแรง</b> จอติ๊กให้เองเมื่อขนาดปกติรวม 6 g ต่อวันขึ้นไป (ขนาดในตารางไตเพิ่ม 50%) เอาออกได้ Ceftriaxone มีช่อง <b>ตับทำงานผิดปกติ</b></p>
       <p>กด <b>เพิ่มยา</b> ใต้การ์ดยาเพื่อใส่ยาตัวต่อไป กด <b>ลบยานี้</b> เพื่อเอาออก</p></div></div>
   <div class="row"><img src="img/s04-drug-result.png" alt="แถบผลและขนาดที่แนะนำ">
     <div><h3><span class="n">4</span>อ่านผล</h3>
       <p>แถบสีบนสุดบอกผลเทียบกับคำสั่ง (ความหมายของสีอยู่หน้าถัดไป) <b>แพทย์สั่ง</b> กับ <b>แนะนำ</b> อยู่คู่กัน บรรทัดเล็กบอกแถวที่ใช้และ <b>ที่มา</b></p>
-      <p class="cap">ภาพนี้ Cefazolin 1,000 mg q 8 hr ที่ CrCl 25.6 ตกแถว CrCl 11-34 จอแนะนำครึ่งขนาด 500 mg q 12 hr</p></div></div>
+      <p class="cap">ภาพนี้ Cefazolin 1,000 mg q 8 hr ที่ CrCl 24.7 ตกแถว CrCl 11-34 จอแนะนำครึ่งขนาด 500 mg q 12 hr</p></div></div>
   <div class="row"><img src="img/s05-note.png" alt="Pharmacist note">
     <div><h3><span class="n">5</span>คัดลอก Pharmacist note</h3>
-      <p>note รวมยาทุกตัวในหน้า มีวันที่ประเมิน ข้อมูลผู้ป่วย ค่าไต ผลของยาแต่ละตัว ขนาดที่แนะนำ และอ้างอิง</p>
+      <p>note รวมยาทุกตัวในหน้า มีวันที่ประเมิน ข้อมูลผู้ป่วย ค่าไต ผลของยาแต่ละตัว และอ้างอิง ยาที่ต้องปรับขึ้นสองบรรทัดติดกัน <b style="white-space:nowrap">เดิมแพทย์สั่งใช้</b> กับ <b style="white-space:nowrap">แนะนำปรับเป็น</b> เทียบกันได้ทันที</p>
       <p>กด <b>คัดลอก</b> แล้ววางในบันทึกสหวิชาชีพ ข้อความใช้แค่อักษรอังกฤษกับไทย วางแล้วไม่เพี้ยน</p>
       <div class="tip">ถ้าปุ่มขึ้นว่า <b>เลือกข้อความแล้ว กด Ctrl+C</b> แปลว่าเบราว์เซอร์ไม่ให้คัดลอกเอง (เช่น เปิดผ่าน Google Sites) ให้กด Ctrl+C หรือ Command+C บน Mac</div></div></div>
 </section>
@@ -182,6 +183,7 @@
   <p>เมื่อแหล่งอ้างอิงแนะนำไม่ตรงกัน จอแสดงทุกทาง ติดป้าย แนะนำ ไว้ทางเดียว กดเลือกทางอื่นได้ ผลและ note เปลี่ยนตาม</p>
   <table>
     <tr><th style="width:38%">เมื่อไร</th><th>ทางที่แนะนำ</th><th style="width:28%">อีกทาง</th></tr>
+    <tr><td>BMI 18.5 ถึงน้อยกว่า 25 แต่น้ำหนักจริงน้อยกว่า IBW (ผู้ป่วยไม่ฟอกไต)</td><td>คิด CrCl จากน้ำหนักจริง (Nebraska 2026)</td><td>IBW (Winter 2012)</td></tr>
     <tr><td>ค่าไตอยู่ขอบช่วง (ทุกยาที่แบ่งแถวตาม CrCl)</td><td>แถวขนาดสูงกว่า</td><td>แถวขนาดต่ำกว่า</td></tr>
     <tr><td>Cefazolin ในผู้ป่วยฟอกเลือด</td><td>20 mg/kg หลังฟอก (IDSA 2009)</td><td>ขนาดคงที่ (Fogel 1998)</td></tr>
     <tr><td>Acyclovir ในผู้ป่วย BMI 30 ขึ้นไป</td><td>คิดขนาดจาก AdjBW (Stanford 2026)</td><td>IBW (ฉลากสหรัฐ)</td></tr>
@@ -207,6 +209,7 @@
     <tr><th style="width:64%">กติกา</th><th>ที่มา</th></tr>
     <tr><td>CrCl เท่ากับ (140 ลบอายุ) คูณน้ำหนัก หารด้วย (72 คูณ SCr) ผู้หญิงคูณ 0.85 แสดงทศนิยม 1 ตำแหน่ง และใช้ค่าที่แสดงจัดแถว</td><td>Cockcroft 1976, MDCalc</td></tr>
     <tr><td>น้ำหนักในสูตรตาม BMI ทศนิยม 1 ตำแหน่ง (น้อยกว่า 18.5 น้ำหนักจริง, 18.5 ถึงน้อยกว่า 25 IBW, 25 ขึ้นไป AdjBW)</td><td>Winter 2012 ตามที่ MDCalc ใช้</td></tr>
+    <tr><td>BMI 18.5 ถึงน้อยกว่า 25 แต่น้ำหนักจริงน้อยกว่า IBW (เทียบทศนิยม 1 ตำแหน่ง) แนะนำน้ำหนักจริง เลือก IBW ได้ แก้เพศ น้ำหนัก ส่วนสูง หรือการฟอกไตแล้วกลับไปทางที่แนะนำ</td><td>Nebraska 2026, Wake Forest 2025</td></tr>
     <tr><td>IBW ชาย 50 หญิง 45.5 kg บวก 2.3 kg ต่อทุกนิ้วที่สูงเกิน 60 นิ้ว ไม่มีค่าต่ำสุด AdjBW เท่ากับ IBW บวก 0.4 คูณ (น้ำหนักจริง ลบ IBW)</td><td>MDCalc</td></tr>
     <tr><td>ไม่ปัด SCr ขึ้นในผู้สูงอายุหรือคนที่ SCr ต่ำ</td><td>Winter 2012</td></tr>
     <tr><td>SCr ต่ำกว่า 0.4 หรือตั้งแต่ 10 mg/dL ขึ้นไป และน้ำหนักนอก 30 ถึง 150 kg ต้องกดยืนยันก่อนเห็นผล แก้ตัวเลขแล้วต้องยืนยันใหม่</td><td>กติกาของเครื่องมือ (กันพิมพ์ผิด)</td></tr>
@@ -247,13 +250,14 @@
     <li>Hamilton Health Sciences. Table for renal dosage adjustment (antimicrobials). Hamilton, Canada, 2016.</li>
     <li>Stanford Health Care. Antimicrobial Dosing Reference Guide. ABX Subcommittee อนุมัติ สิงหาคม 2026.</li>
     <li>Nebraska Medicine. Renal Dosage Adjustment Guidelines for Antimicrobials. อนุมัติ เมษายน 2026.</li>
+    <li>Wake Forest School of Medicine, CAUSE. Antimicrobial Renal Dosage Adjustment Guidelines for Adults. ฉบับที่ 7 มีนาคม 2025.</li>
     <li>Cockcroft DW, Gault MH. Prediction of creatinine clearance from serum creatinine. Nephron 1976;16(1):31-41.</li>
     <li>Winter MA, Guhr KN, Berg GM. Impact of various body weights and serum creatinine concentrations on the bias and accuracy of the Cockcroft-Gault equation. Pharmacotherapy 2012;32(7):604-12.</li>
     <li>MDCalc. Creatinine Clearance (Cockcroft-Gault Equation). เข้าถึง 8 พฤศจิกายน 2569.</li>
     <li>Mosteller RD. Simplified calculation of body-surface area. N Engl J Med 1987;317(17):1098.</li>
   </ul>
   <div class="warn"><b>ทดลองใช้</b> ขนาดยาในเครื่องมือนี้ยังไม่ผ่านการตรวจของเภสัชกรผู้ตรวจ ใช้ช่วยคิดเท่านั้น ตรวจกับคำสั่งแพทย์และแหล่งอ้างอิงของโรงพยาบาลทุกครั้ง</div>
-  <p class="foot">Renal Dose Calculator เวอร์ชัน 0.2 รอบทดลอง มกราคม 2570 พัฒนาโดย DoseLogic<br>เครื่องมือนี้ช่วยเภสัชกรคิด ไม่ได้ตัดสินแทน</p>
+  <p class="foot">Renal Dose Calculator เวอร์ชัน 0.3 รอบทดลอง มกราคม 2570 พัฒนาโดย DoseLogic<br>เครื่องมือนี้ช่วยเภสัชกรคิด ไม่ได้ตัดสินแทน</p>
 </section>
 
 <a class="back" href="../">กลับไปเครื่องคำนวณ</a>

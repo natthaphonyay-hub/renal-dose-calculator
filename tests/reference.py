@@ -109,13 +109,14 @@ def kidney(p):
     ibw = (D(50) if sex == "M" else D("45.5")) + D("2.3") * (H / D("2.54") - 60)
     adj = ibw + D("0.4") * (W - ibw)
     bmi = half_up(W / (H / 100) ** 2)  # แบ่งกลุ่มด้วย BMI ที่แสดงบนจอ ทศนิยม 1 ตำแหน่ง (สเปก 4.2)
-    if bmi < D("18.5"):
-        key, cw = "TBW", W
-    elif bmi < 25:
-        key, cw = "IBW", ibw
-    else:
-        key, cw = "AdjBW", adj
-    k = {"ok": True, "dial": dial, "w": W, "ibw": ibw, "adj": adj, "bmi": bmi, "obese": bmi >= 30, "key": key}
+    weights = {"TBW": W, "IBW": ibw, "AdjBW": adj}
+    ways = ["TBW"] if bmi < D("18.5") else ["AdjBW"] if bmi >= 25 else ["IBW"]
+    # BMI ปกติแต่น้ำหนักจริงบนจอน้อยกว่า IBW บนจอ มี 2 ทาง ทางแรกคือทางแนะนำ (สเปก 4.2) ฟอกไตไม่คิด CrCl จึงไม่มีให้เลือก
+    if ways == ["IBW"] and dial == "none" and half_up(W) - half_up(ibw) < 0:
+        ways = ["TBW", "IBW"]
+    key = p.get("cwPick") if p.get("cwPick") in ways else ways[0]
+    cw = weights[key]
+    k = {"ok": True, "dial": dial, "w": W, "ibw": ibw, "adj": adj, "bmi": bmi, "obese": bmi >= 30, "key": key, "light": len(ways) == 2}
     if dial != "none":
         k.update(crcl=None, crclNorm=None)
         return k
@@ -326,7 +327,7 @@ def scenario(s):
     k = kidney(s["p"])
     if not k["ok"]:
         return {"k": {"ok": False, "unsupported": k["unsupported"]}}
-    kk = {"ok": True, "crcl": num_out(k["crcl"]), "crclNorm": num_out(k["crclNorm"]), "key": k["key"], "obese": k["obese"]}
+    kk = {"ok": True, "crcl": num_out(k["crcl"]), "crclNorm": num_out(k["crclNorm"]), "key": k["key"], "obese": k["obese"], "light": k["light"]}
     if not s.get("item"):
         return {"k": kk}
     return {"k": kk, "r": drug(dict(s["item"], liver=s["item"].get("liver", False)), k)}

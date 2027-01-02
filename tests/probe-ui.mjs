@@ -1,7 +1,7 @@
 // ตรวจการใช้งานบนหน้าจริง (ทีมตรวจ ค): ปุ่มเล็กกว่า 40 px, ตัวหนังสือไทยเล็กกว่า 13 px, ช่องกรอกไม่มีป้าย, ลำดับหัวข้อ, ความต่างสีตัวหนังสือ
 // ใช้: node tests/probe-ui.mjs   ตรวจ 2 หน้า (ตัวอย่างไม่ฟอก และ HD ที่มีตัวเลือก) ที่จอ 320 390 1280 px
 import { spawn } from 'node:child_process';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -10,7 +10,8 @@ const here = dirname(fileURLToPath(import.meta.url));
 const url = process.env.E2E_URL || pathToFileURL(join(here, '..', 'index.html')).href;
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const port = 9800 + Math.floor(Math.random() * 100);
-const chrome = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${mkdtempSync(join(tmpdir(), 'renal-probe-'))}`, '--disable-gpu', '--no-first-run', 'about:blank'], { stdio: 'ignore' });
+const dir = mkdtempSync(join(tmpdir(), 'renal-probe-'));
+const chrome = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${dir}`, '--disable-gpu', '--no-first-run', 'about:blank'], { stdio: 'ignore' });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let wsUrl;
 for (let i = 0; i < 60 && !wsUrl; i++) { try { const l = await (await fetch(`http://127.0.0.1:${port}/json`)).json(); wsUrl = l.find(t => t.type === 'page')?.webSocketDebuggerUrl; } catch { /* starting */ } await sleep(200); }
@@ -62,6 +63,7 @@ for (const width of [320, 390, 1280]) {
     console.log(`จอ ${width}px ${hd ? 'HD' : 'ไม่ฟอก'}: ${n ? JSON.stringify(r) : 'ไม่เจอ'}`);
   }
 }
-chrome.kill();
+const gone = new Promise(r => chrome.once('exit', r)); chrome.kill(); await Promise.race([gone, sleep(3000)]);
+rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); // ไม่ทิ้งโปรไฟล์ชั่วคราวไว้ในเครื่อง
 console.log(total ? `เจอ ${total} จุด` : 'ผ่าน ไม่เจอจุดที่ต้องแก้');
 process.exit(total ? 1 : 0);
